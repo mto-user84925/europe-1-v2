@@ -3127,7 +3127,7 @@
             { code: 6, label: "AVERSES", icon: "fa-cloud-sun-rain", color: "#FF1493", emoji: "🌦️", img: "P9 (averses).png" },
             { code: 7, label: "PLUIES FAIBLES", icon: "fa-cloud-rain", color: "#FF00FF", emoji: "🌧️", img: "P10 (pluies faibles).png" },
             { code: 8, label: "FORTES PLUIES", icon: "fa-cloud-showers-heavy", color: "#00FFFF", emoji: "🌧️", img: "P11 (fortes pluies).png" },
-            { code: 9, label: "GRÊLE", icon: "fa-cloud-meatball", color: "#FF6A00", emoji: "🌨️", img: "Orages accompagnés de grêle.png" },
+            { code: 9, label: "NEIGE", icon: "fa-snowflake", color: "#80d4ff", emoji: "❄️", img: "P12 (neige).png" },
             { code: 10, label: "ORAGES", icon: "fa-bolt", color: "#0000FF", emoji: "⚡", img: "orages.png" },
             { code: 11, label: "ORAGES + GRÊLE", icon: "fa-cloud-meatball", color: "#7F00FF", emoji: "⛈️", img: "Orages accompagnés de grêle.png" },
             { code: 12, label: "BROUILLARD", icon: "fa-smog", color: "#ccc", emoji: "🌫️", img: "brouillards.png" }
@@ -4922,7 +4922,7 @@
             else if (cNum === 6) { icon = 'fa-cloud-sun-rain'; col = rainCol; }
             else if (cNum === 7) { icon = 'fa-cloud-rain'; col = rainCol; }
             else if (cNum === 8) { icon = 'fa-cloud-showers-heavy'; col = rainCol; }
-            else if (cNum === 9) { icon = 'fa-cloud-meatball'; col = snowCol; }
+            else if (cNum === 9) { icon = 'fa-snowflake'; col = snowCol; }
             else if (cNum === 10) { icon = 'fa-bolt'; col = sunCol; }
             else if (cNum === 11) { icon = 'fa-poo-storm'; col = sunCol; }
             else if (cNum === 12) { icon = 'fa-smog'; col = "#ccc"; }
@@ -7736,17 +7736,22 @@
                 const merged = JSON.parse(JSON.stringify(base));
                 merged._source = 'meteofrance-hybrid';
 
-// Mapping picto Météo-France → index weatherCodes (0-12)
+                // Mapping picto Météo-France → index weatherCodes (0-12) (aligné sur generate_meteofrance_maps.py)
                 const pictoMap = {
-                    'p1':0,'p1bis':1,'p2':2,'p3':2,'p4':5,'p5':3,'p6':4,'p6bis':12,
-                    'p7':6,'p8':7,'p9':8,'p10':9,'p11':9,'p12':9,'p12bis':6,
-                    'p13':6,'p14':6,'p15':12,'p16':12,'p16bis':10,'p17':12,
-                    'p26':10,'p27':10,'p28':10,'p29':10,'p30':10
+                    'p1': 0, 'p1bis': 1,
+                    'p2': 1, 'p2bis': 1, 'p3': 2, 'p3bis': 4, 'p4': 5,
+                    'p5': 5, 'p5bis': 5, 'p6': 5, 'p6bis': 5, 'p7': 12,
+                    'p8': 7, 'p9': 8, 'p10': 7, 'p11': 6,
+                    'p12': 7, 'p12bis': 6, 'p13': 7, 'p13bis': 6, 'p14': 7, 'p14bis': 6, 'p15': 8,
+                    'p16': 10, 'p16bis': 10, 'p25': 11, 'p25bis': 11,
+                    'p26': 10, 'p27': 10, 'p28': 10, 'p29': 10, 'p30': 10,
+                    'p18': 9, 'p19': 9, 'p20': 9, 'p21': 9, 'p22': 9, 'p23': 9
                 };
-function parsePicto(s) {
+                function parsePicto(s) {
                     if (!s) return 0;
-                    const key = s.toLowerCase().replace(/[jn]$/, '').replace('bis', '');
-                    return pictoMap[key] ?? 0;
+                    const prefix = s.toLowerCase().trim().replace(/[jn]$/, '');
+                    if (pictoMap[prefix] !== undefined) return pictoMap[prefix];
+                    return pictoMap[prefix.replace('bis', '')] ?? 0;
                 }
 
                 // ── 1. Étape 1 : Remplacer les 3-4 premiers jours par les heures réelles MF ──
@@ -8525,7 +8530,7 @@ function parsePicto(s) {
             const idMap = {
                 0: 'P1 (soleil).png', 1: 'P2 (peu nuageux).png', 2: 'P8 (nuageux).png', 3: 'P4 (très nuageux).png',
                 4: 'P5 (couvert).png', 5: 'P6 (soleil voilé).png', 6: 'P9 (averses).png', 7: 'P10 (pluies faibles).png',
-                8: 'P11 (fortes pluies).png', 9: 'Orages accompagnés de grêle.png', 10: 'orages.png', 11: 'Orages accompagnés de grêle.png',
+                8: 'P11 (fortes pluies).png', 9: 'P12 (neige).png', 10: 'orages.png', 11: 'Orages accompagnés de grêle.png',
                 12: 'brouillards.png'
             };
             return idMap[code] || map[code] || 'P1 (soleil).png';
