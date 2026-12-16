@@ -32,7 +32,7 @@
                 const urlP = new URLSearchParams(window.location.search);
                 if (urlP.get('embed') === 'btp' || urlP.has('headless')) {
                     sessionStorage.setItem('mcp_auth', '1');
-                    document.write('<style id="btp-embed-css">#sidebar, #login-overlay, .sidebar, #top-bar, .header, #commune-actions, #map-controls-group, #hourly-controls, #modal-overlay, #icon-picker-modal { display: none !important; opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; } html, body { margin: 0 !important; padding: 0 !important; overflow: hidden !important; background: #070d19 !important; width: 100vw !important; height: 100vh !important; } #work-area { position: absolute !important; top: 0 !important; left: 0 !important; width: 100vw !important; height: 100vh !important; padding: 0 !important; overflow: hidden !important; } #capture-area { box-shadow: none !important; }</style>');
+                    document.write('<style id="btp-embed-css">#sidebar, #login-overlay, .sidebar, #top-bar, .header, #commune-actions, #map-controls-group, #hourly-controls, #modal-overlay, #icon-picker-modal, #temp-picker-modal { display: none !important; opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; } html, body { margin: 0 !important; padding: 0 !important; overflow: hidden !important; background: #070d19 !important; width: 100vw !important; height: 100vh !important; } #work-area { position: absolute !important; top: 0 !important; left: 0 !important; width: 100vw !important; height: 100vh !important; padding: 0 !important; overflow: hidden !important; } #capture-area { box-shadow: none !important; }</style>');
                 }
             } catch (e) {}
         })();
@@ -499,6 +499,7 @@
             justify-content: center;
             z-index: 10;
             pointer-events: auto;
+            cursor: pointer;
             position: relative;
         }
 
@@ -531,8 +532,8 @@
             line-height: 1;
             text-shadow: 3px 3px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
             z-index: 15;
-            pointer-events: none;
-            cursor: default;
+            pointer-events: auto;
+            cursor: pointer;
             white-space: nowrap;
         }
 
@@ -552,8 +553,8 @@
             text-align: center;
             text-shadow: 3px 3px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
             z-index: 15;
-            pointer-events: none;
-            cursor: default;
+            pointer-events: auto;
+            cursor: pointer;
             white-space: nowrap;
         }
 
@@ -569,8 +570,9 @@
             justify-content: center;
             align-items: center;
             font-size: 52px;
-            cursor: default;
-            pointer-events: none;
+            cursor: pointer;
+            pointer-events: auto;
+            transition: transform 0.2s;
         }
 
         .weather-icon-large img,
@@ -583,6 +585,10 @@
             object-fit: contain;
             transform: translate(-3.5%, -3.5%);
             /* Recentrage après zoom */
+        }
+
+        .weather-icon-large:hover {
+            transform: scale(1.15);
         }
 
         /* SUPERPOSITION ICONES (Soleil/Pluie) */
@@ -2250,6 +2256,9 @@
                             <input type="checkbox" id="show-anchors-check" onchange="updateDisplay();" checked>
                             VOIR LES PILIERS (ANCRAGES)
                         </label>
+                        <button onclick="openIconPicker('all')" class="sidebar-btn" style="margin-top:10px; background:#444; color:#FFD700; border:1px solid #FFD700; padding:10px; font-size:0.85rem">
+                            <i class="fas fa-fill-drip"></i> REMPLIR TOUTE LA CARTE
+                        </button>
                         <label
                             style="font-size:11px; color:#FFD700; cursor:pointer; display:flex; align-items:center; gap:10px">
                             <input type="checkbox" id="freeze-map-check" onchange="toggleMapFreeze();" checked> 🔒 FIGER
@@ -2265,6 +2274,15 @@
 
                 <div class="sidebar-section">
                     <h3>Outils de Dessin</h3>
+
+                    <div id="selection-group"
+                        style="display:none; margin-bottom:10px; padding:10px; border:1px solid #FFD700; border-radius:8px; background: rgba(255, 215, 0, 0.1);">
+                        <div style="color:#FFD700; font-size:12px; font-weight:bold; margin-bottom:5px;">SÉLECTION
+                            (<span id="selected-count">0</span>)</div>
+                        <button class="sidebar-btn" onclick="clearMarkerSelection()"
+                            style="background:#FFD700; color:#000; font-weight:bold; padding:5px; font-size:11px; width:100%">VIDER
+                            LA SÉLECTION</button>
+                    </div>
 
                     <button id="btn-toggle-draw" onclick="toggleDrawingMode()" style="padding:10px; font-size:0.9rem">
                         <i class="fas fa-pen-nib"></i> ZONE MULTIPOINTS
@@ -2470,6 +2488,23 @@
 
     <!-- Modals -->
     <div id="modal-overlay" onclick="closePickers()"></div>
+
+    <!-- Icon Picker -->
+    <div id="icon-picker-modal" class="custom-modal">
+        <h3 style="text-align:center; color:#FFD700; margin: 0 0 15px 0; font-weight: 900;">ÉDITION MÉTÉO</h3>
+        <div class="picker-grid" id="picker-grid-content"></div>
+        <button onclick="hideCurrentMarker()" class="modal-btn btn-delete">MASQUER CE POINT</button>
+        <button onclick="closePickers()" class="modal-btn btn-cancel">ANNULER</button>
+    </div>
+
+    <!-- Temp Picker -->
+    <div id="temp-picker-modal" class="custom-modal">
+        <h3 style="text-align:center; color:#FFD700; margin: 0 0 15px 0; font-weight: 900;">MODIFIER VALEUR</h3>
+        <input type="number" id="manual-temp-input">
+        <button onclick="applyManualTemp()" class="modal-btn btn-confirm">VALIDER</button>
+        <button onclick="hideCurrentMarker()" class="modal-btn btn-delete">MASQUER CE POINT</button>
+        <button onclick="closePickers()" class="modal-btn btn-cancel">ANNULER</button>
+    </div>
 
     <!-- Zone Name Modal -->
     <div id="zone-name-modal" class="custom-modal">
@@ -4527,19 +4562,73 @@
             }
         }
 
+        function isEmbedReadOnly() {
+            const urlP = new URLSearchParams(window.location.search);
+            return urlP.get('embed') === 'btp' || urlP.has('headless');
+        }
+
         function handleMarkerClick(cityIdx, event) {
-            // Désactivé : édition manuelle supprimée
-            return;
+            if (isEmbedReadOnly() || isDrawingMode || isFogMode) return;
+
+            // Si on utilise Shift ou Ctrl, on gère la multi-sélection
+            if (event && (event.shiftKey || event.ctrlKey || event.metaKey)) {
+                toggleMarkerSelection(cityIdx);
+                return;
+            }
+
+            // Si on clique normalement :
+            // 1. Soit on ouvre pour la sélection actuelle si le point en fait partie
+            // 2. Soit on vide la sélection et on ouvre pour ce point
+            if (selectedMarkerIndices.size > 0 && !selectedMarkerIndices.has(cityIdx)) {
+                selectedMarkerIndices.clear();
+                updateSelectionUI();
+            }
+
+            openIconPicker(cityIdx);
         }
 
         function openIconPicker(cityIdx) {
-            // Désactivé : édition manuelle supprimée
-            return;
+            if (isEmbedReadOnly() || isDrawingMode) return;
+            currentPickingCityIndex = cityIdx;
+
+            const bank = document.getElementById('icon-bank-select').value;
+            const container = document.getElementById('picker-grid-content');
+            container.innerHTML = '';
+
+            weatherCodes.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'picker-item';
+                const iconHtml = getWeatherIcon(item.code, bank);
+                div.innerHTML = `<div class="weather-icon-large">${iconHtml}</div><span style="font-size:12px; font-weight:bold; color:#FFD700; margin-top:5px;">${item.label}</span>`;
+                div.onclick = () => {
+                    if (cityIdx === 'all') {
+                        currentConfig.cities.forEach((_, idx) => {
+                            manualWeatherOverrides[idx] = item.code;
+                        });
+                    } else if (selectedMarkerIndices.size > 0) {
+                        selectedMarkerIndices.forEach(idx => {
+                            manualWeatherOverrides[idx] = item.code;
+                        });
+                        clearMarkerSelection();
+                    } else {
+                        manualWeatherOverrides[cityIdx] = item.code;
+                    }
+
+                    updateDisplay();
+                    closePickers();
+                };
+                container.appendChild(div);
+            });
+            document.getElementById('modal-overlay').style.display = 'block';
+            document.getElementById('icon-picker-modal').style.display = 'block';
         }
 
         function openTempPicker(cityIdx, currentVal) {
-            // Désactivé : édition manuelle supprimée
-            return;
+            if (isEmbedReadOnly() || isDrawingMode) return;
+            currentPickingCityIndex = cityIdx;
+            document.getElementById('manual-temp-input').value = currentVal;
+            document.getElementById('modal-overlay').style.display = 'block';
+            document.getElementById('temp-picker-modal').style.display = 'block';
         }
 
         function closePickers() {
@@ -4732,13 +4821,22 @@
         }
 
         function applyManualTemp() {
-            // Désactivé : édition manuelle supprimée
-            return;
+            if (typeof currentPickingCityIndex === 'number') {
+                const parsed = parseInt(document.getElementById('manual-temp-input').value, 10);
+                if (!Number.isNaN(parsed)) {
+                    manualTempOverrides[currentPickingCityIndex] = parsed;
+                    updateDisplay();
+                }
+                closePickers();
+            }
         }
 
         function hideCurrentMarker() {
-            // Désactivé : suppression manuelle supprimée
-            return;
+            if (typeof currentPickingCityIndex === 'number') {
+                hiddenMarkers.add(currentPickingCityIndex);
+                updateDisplay();
+                closePickers();
+            }
         }
 
         function getBankClass(bank) { return 'bank-' + bank; }
@@ -6731,7 +6829,11 @@
                 }
 
                 let finalCode = 0;
-                if (period === 'morning' || period === 'afternoon' || period === 'evening') {
+                if (isUsingMFData) {
+                    const hExact = period === 'morning' ? 8 : (period === 'afternoon' ? 14 : (period === 'evening' ? 19 : 14));
+                    const hIdx = period === 'hourly' ? hGlobal : (dayIdx * 24 + hExact);
+                    finalCode = loc.hourly.weathercode[hIdx] !== undefined ? loc.hourly.weathercode[hIdx] : (loc.hourly.weathercode[dayIdx * 24 + 12] || 0);
+                } else if (period === 'morning' || period === 'afternoon' || period === 'evening') {
                     // Option 3: 3-hour window (Matin = 8h-10h, Après-midi = 14h-16h, Soirée = 19h-21h)
                     const hours = period === 'morning' ? [8, 9, 10] : (period === 'afternoon' ? [14, 15, 16] : [19, 20, 21]);
                     const windowCodes = [];
@@ -7098,15 +7200,15 @@
                     </div>
                 `;
             } else if (effectiveType === 'weather') {
-                content = `<div class="weather-icon-large ${bankClass}">${getWeatherIcon(code, bank)}</div>`;
+                content = `<div onclick="handleMarkerClick(${idx}, event)" class="weather-icon-large ${bankClass}">${getWeatherIcon(code, bank)}</div>`;
             } else if (effectiveType === 'weather_temp') {
                 content = `
                     <div class="weather-temp-hybrid">
-                        <div class="icon-center-anchor ${bankClass}">${getWeatherIcon(code, bank)}</div>
-                        <span class="temp-side-aligned" style="color:${color}; ${extraStyle}">${val}</span>
+                        <div onclick="handleMarkerClick(${idx}, event)" class="icon-center-anchor ${bankClass}">${getWeatherIcon(code, bank)}</div>
+                        <span class="temp-side-aligned" style="color:${color}; ${extraStyle}" onclick="openTempPicker(${idx}, ${val ?? "''"})">${val}</span>
                     </div>`;
             } else {
-                content = `<div class="icon-center-anchor" style="display:flex; align-items:center; justify-content:center;"><span class="temp-standalone" style="color:${color}; ${extraStyle}">${val}</span></div>`;
+                content = `<div class="icon-center-anchor" style="display:flex; align-items:center; justify-content:center;"><span class="temp-standalone" style="color:${color}; ${extraStyle}" onclick="openTempPicker(${idx}, ${val ?? "''"})">${val}</span></div>`;
             }
 
             const isSelected = selectedMarkerIndices.has(idx);
