@@ -172,7 +172,7 @@ def get_session_token():
     
     mfsession = None
     try:
-        with urllib.request.urlopen(req, timeout=10) as response:
+        with urllib.request.urlopen(req, timeout=12) as response:
             headers = response.getheaders()
             for header, value in headers:
                 if header.lower() == 'set-cookie' and 'mfsession=' in value:
@@ -374,7 +374,7 @@ def build_openmeteo_mock(mf_data, start_tomorrow=False, om_gusts=None, days=8, s
     if start_offset is None:
         start_offset = 1 if start_tomorrow else 0
         
-    now = datetime.now()
+    now = datetime.now(PARIS_TZ)
     start_of_today = datetime(now.year, now.month, now.day, 0, 0, 0)
     start_of_today += timedelta(days=start_offset)
     
@@ -646,6 +646,7 @@ def run_local_server():
 def _shift_cached_weather_data(cached_list, target_date_str):
     """Décale un cache meteofrance_data*.json existant pour démarrer à target_date_str (YYYY-MM-DD)."""
     shifted = []
+    matched_any = False
     for w in cached_list:
         if not isinstance(w, dict):
             shifted.append(w)
@@ -656,21 +657,24 @@ def _shift_cached_weather_data(cached_list, target_date_str):
             shifted.append(w)
             continue
         d_times = daily.get("time") or []
-        if target_date_str in d_times:
-            shift = d_times.index(target_date_str)
-            if shift > 0:
-                w = dict(w)
-                w["daily"] = {
-                    k: (v[shift:] if isinstance(v, list) else v)
-                    for k, v in daily.items()
-                }
-                h_shift = shift * 24
-                w["hourly"] = {
-                    k: (v[h_shift:] if isinstance(v, list) else v)
-                    for k, v in hourly.items()
-                }
+        if target_date_str not in d_times:
+            shifted.append(None)
+            continue
+        matched_any = True
+        shift = d_times.index(target_date_str)
+        if shift > 0:
+            w = dict(w)
+            w["daily"] = {
+                k: (v[shift:] if isinstance(v, list) else v)
+                for k, v in daily.items()
+            }
+            h_shift = shift * 24
+            w["hourly"] = {
+                k: (v[h_shift:] if isinstance(v, list) else v)
+                for k, v in hourly.items()
+            }
         shifted.append(w)
-    return shifted
+    return shifted if matched_any else []
 
 def main():
     # Parse command line arguments
@@ -679,7 +683,7 @@ def main():
     parser.add_argument("--days", type=int, default=None, help="Nombre de jours à générer (ex: 3 pour J+2, 8 pour J+7)")
     parser.add_argument("--orientation", type=str, default="landscape", choices=["landscape", "portrait", "square"], help="Orientation de capture de la carte (landscape, portrait ou square)")
     
-    now = datetime.now()
+    now = datetime.now(PARIS_TZ)
     default_start_tomorrow = True
     parser.add_argument("--start-tomorrow", action="store_true", default=default_start_tomorrow, help="Commencer les prévisions à partir de demain au lieu d'aujourd'hui")
     parser.add_argument("--day-offset", type=int, default=None, help="Décalage du jour de départ (ex: 2 pour mardi)")
@@ -729,8 +733,7 @@ def main():
 
     token = get_session_token()
     if not token:
-        print("Aborting: Could not fetch active Météo-France session token.")
-        return
+        print("Warning: Could not fetch active Météo-France session token; attempting repository cache fallback.")
 
     # Ephemeris city: national = Paris, regional = chef-lieu of the region
     ZONE_EPHEMERIS_CITY = {
@@ -760,24 +763,25 @@ def main():
     print(f"Fetching Météo-France forecasts for {len(cities_list)} cities...")
     weather_data_list = []
     
-    for i, city in enumerate(cities_list):
-        print(f" [{i+1}/{len(cities_list)}] {city['name']}...")
-        mf_json = fetch_city_forecast(token, city['lat'], city['lon'])
-        
-        if mf_json:
-            mock = build_openmeteo_mock(mf_json, start_tomorrow=start_tomorrow, om_gusts=None, days=days_to_capture, start_offset=start_offset)
-            if mock:
-                weather_data_list.append(mock)
+    if token:
+        for i, city in enumerate(cities_list):
+            print(f" [{i+1}/{len(cities_list)}] {city['name']}...")
+            mf_json = fetch_city_forecast(token, city['lat'], city['lon'])
+            
+            if mf_json:
+                mock = build_openmeteo_mock(mf_json, start_tomorrow=start_tomorrow, om_gusts=None, days=days_to_capture, start_offset=start_offset)
+                if mock:
+                    weather_data_list.append(mock)
+                else:
+                    print(f"Warning: Failed to format forecast for {city['name']}.")
+                    weather_data_list.append(None)
             else:
-                print(f"Warning: Failed to format forecast for {city['name']}.")
+                print(f"Warning: Failed to fetch forecast for {city['name']}.")
                 weather_data_list.append(None)
-        else:
-            print(f"Warning: Failed to fetch forecast for {city['name']}.")
-            weather_data_list.append(None)
 
-        if not any(weather_data_list) and len(weather_data_list) >= 3:
-            print("Météo-France API unreachable from this runner IP — aborting live fetch.")
-            break
+            if not any(weather_data_list) and len(weather_data_list) >= 3:
+                print("Météo-France API unreachable from this runner IP — aborting live fetch.")
+                break
 
     used_repo_cache = False
     if not any(weather_data_list):
@@ -801,16 +805,16 @@ def main():
         if not eph_in_list:
             print(f" [0/{len(cities_list)}] {eph_city['name']} (éphéméride)...")
             eph_mf = fetch_city_forecast(token, eph_city['lat'], eph_city['lon'])
-            eph_mock = build_openmeteo_mock(eph_mf, start_tomorrow=start_tomorrow, om_gusts=None, days=days_to_capture) if eph_mf else None
+            eph_mock = build_openmeteo_mock(eph_mf, start_tomorrow=start_tomorrow, om_gusts=None, days=days_to_capture, start_offset=start_offset) if eph_mf else None
             if eph_mock:
                 eph_mock['ephemeris_city'] = eph_city['name']
-                weather_data_list.insert(0, eph_mock)
+                # Append at end so indices 0..len(cities_list)-1 stay aligned with cities_list
+                weather_data_list.append(eph_mock)
         else:
-            # City already in list — move it to position 0 and tag it
-            for idx, w in enumerate(weather_data_list):
+            # City already in list — tag in-place without shifting city indices
+            for w in weather_data_list:
                 if w and abs(w.get('latitude', 0) - eph_city['lat']) < 0.05 and abs(w.get('longitude', 0) - eph_city['lon']) < 0.05:
                     w['ephemeris_city'] = eph_city['name']
-                    weather_data_list.insert(0, weather_data_list.pop(idx))
                     break
 
     # Write to local file for index.html to read
@@ -854,10 +858,13 @@ def main():
             writer = csv.writer(f_csv, delimiter=";")
             writer.writerow(["Ville", "Latitude", "Longitude", "Date", "weathercode", "Temps_Label", "temperature_2m_max", "temperature_2m_min"])
             for idx, city in enumerate(cities_list):
+                if idx >= len(weather_data_list):
+                    continue
                 mock = weather_data_list[idx]
                 if not mock:
                     continue
-                for d in range(days_to_capture):
+                n_days = min(days_to_capture, len(mock["daily"]["time"]))
+                for d in range(n_days):
                     date_str = mock["daily"]["time"][d]
                     dt_obj = datetime.strptime(date_str, "%Y-%m-%d")
                     date_fmt = dt_obj.strftime("%d/%m/%Y")
@@ -890,10 +897,13 @@ def main():
             writer = csv.writer(f_csv, delimiter=";")
             writer.writerow(["Ville", "Latitude", "Longitude", "Date", "Heure", "temperature_2m", "weathercode", "Temps_Label", "windspeed_10m", "wind_gusts_10m", "precipitation"])
             for idx, city in enumerate(cities_list):
+                if idx >= len(weather_data_list):
+                    continue
                 mock = weather_data_list[idx]
                 if not mock:
                     continue
-                for h in range(days_to_capture * 24):
+                n_hours = min(days_to_capture * 24, len(mock["hourly"]["time"]))
+                for h in range(n_hours):
                     dt_str = mock["hourly"]["time"][h]
                     dt_obj = datetime.fromisoformat(dt_str)
                     date_fmt = dt_obj.strftime("%d/%m/%Y")

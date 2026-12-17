@@ -184,15 +184,19 @@ def find_forecast_csv(zone, maps_dir):
 def find_data_json(zone, maps_dir):
     """Trouve le fichier JSON des données météo horaires/quotidiennes généré par Météo-France"""
     cur_dir = os.path.dirname(os.path.abspath(__file__))
-    fname = f"meteofrance_data_{zone}.json" if zone not in ["france", "france_pictos"] else "meteofrance_data.json"
+    is_national = zone in ["france", "france_pictos"]
+    fname = f"meteofrance_data_{zone}.json" if not is_national else "meteofrance_data.json"
     candidates = [
         os.path.join(maps_dir, fname) if maps_dir else None,
         r"C:\Users\grego\Desktop\cartes_alertes" + "\\" + fname,
         os.path.join(cur_dir, fname),
         r"C:\Users\grego\Documents\METEO_CLIMAT\meteo cnews 2" + "\\" + fname,
-        os.path.join(cur_dir, "meteofrance_data.json"),
-        os.path.join(maps_dir, "meteofrance_data.json") if maps_dir else None
     ]
+    if is_national:
+        candidates.extend([
+            os.path.join(cur_dir, "meteofrance_data.json"),
+            os.path.join(maps_dir, "meteofrance_data.json") if maps_dir else None
+        ])
     for c in candidates:
         if c and os.path.exists(c):
             return c
@@ -201,7 +205,7 @@ def find_data_json(zone, maps_dir):
 WEATHER_LABELS = {
     0: 'SOLEIL', 1: 'PEU NUAGEUX', 2: 'NUAGEUX', 3: 'TRÈS NUAGEUX',
     4: 'COUVERT', 5: 'SOLEIL VOILÉ', 6: 'AVERSES', 7: 'PLUIES FAIBLES',
-    8: 'FORTES PLUIES', 9: 'GRÊLE', 10: 'ORAGES', 11: 'ORAGES + GRÊLE', 12: 'BROUILLARD'
+    8: 'FORTES PLUIES', 9: 'NEIGE', 10: 'ORAGES', 11: 'ORAGES + GRÊLE', 12: 'BROUILLARD'
 }
 
 def get_exact_leaflet_weather(zone_data, cities_list, day_idx, period):
@@ -212,14 +216,19 @@ def get_exact_leaflet_weather(zone_data, cities_list, day_idx, period):
     for idx, loc in enumerate(zone_data):
         if idx >= len(cities_list):
             break
+        if not isinstance(loc, dict):
+            continue
         cname = cities_list[idx]
-        h_codes = loc.get('hourly', {}).get('weathercode', [])
+        hourly = loc.get('hourly', {})
+        daily = loc.get('daily', {})
+        h_codes = hourly.get('weathercode', [])
         fallback_idx = day_idx * 24 + 12
-        fallback_code = h_codes[fallback_idx] if fallback_idx < len(h_codes) else 0
+        fallback_code = h_codes[fallback_idx] if fallback_idx < len(h_codes) and h_codes[fallback_idx] is not None else 0
         window_codes = []
         for h in hours:
             h_idx = day_idx * 24 + h
-            window_codes.append(h_codes[h_idx] if h_idx < len(h_codes) else fallback_code)
+            c = h_codes[h_idx] if h_idx < len(h_codes) and h_codes[h_idx] is not None else fallback_code
+            window_codes.append(c)
 
         severe_codes = [c for c in window_codes if c >= 6]
         if severe_codes:
@@ -241,17 +250,22 @@ def get_exact_leaflet_weather(zone_data, cities_list, day_idx, period):
                         mode_code = c
             final_code = mode_code
 
-        if period == 'morning':
-            t_val = loc.get('daily', {}).get('temperature_2m_min', [12]*7)[day_idx]
-        else:
-            t_val = loc.get('daily', {}).get('temperature_2m_max', [22]*7)[day_idx]
+        t_key = 'temperature_2m_min' if period == 'morning' else 'temperature_2m_max'
+        t_arr = daily.get(t_key, [])
+        t_val = t_arr[day_idx] if day_idx < len(t_arr) else None
+        if t_val is None:
+            h_temps = [x for x in hourly.get('temperature_2m', [])[day_idx * 24 : (day_idx + 1) * 24] if x is not None]
+            if h_temps:
+                t_val = min(h_temps) if period == 'morning' else max(h_temps)
+            else:
+                t_val = 12 if period == 'morning' else 22
         t_deg = int(math.floor(float(t_val) + 0.5))
         result[cname] = {'label': WEATHER_LABELS.get(final_code, 'SOLEIL'), 'temp': t_deg}
     return result
 
 def format_card_spatial_summary(zone, exact_data):
     total = len(exact_data)
-    rain_cities = [(c, info['temp'], info['label']) for c, info in exact_data.items() if any(k in info['label'] for k in ['PLUIE', 'AVERSE', 'ORAGE'])]
+    rain_cities = [(c, info['temp'], info['label']) for c, info in exact_data.items() if any(k in info['label'] for k in ['PLUIE', 'AVERSE', 'ORAGE', 'NEIGE'])]
     cloud_cities = [(c, info['temp'], info['label']) for c, info in exact_data.items() if any(k in info['label'] for k in ['NUAGEUX', 'COUVERT'])]
     sun_cities = [(c, info['temp'], info['label']) for c, info in exact_data.items() if 'SOLEIL' in info['label']]
     min_city, min_info = min(exact_data.items(), key=lambda x: x[1]['temp'])
@@ -292,6 +306,8 @@ def get_exact_gusts_precip_summary(zone_data, cities_list, day_idx=0):
     for idx, loc in enumerate(zone_data):
         if idx >= len(cities_list):
             break
+        if not isinstance(loc, dict):
+            continue
         cname = cities_list[idx]
         daily = loc.get('daily', {})
         hourly = loc.get('hourly', {})
@@ -1007,7 +1023,11 @@ def tts_charon(text, output_wav, api_key):
 def compile_video(zone, cards, script_phrases, output_path, music_path, api_key, temp_dir, orientation="landscape"):
     """Compile la vidéo avec audio Charon sans temps mort au format Paysage (16:9) ou Portrait (9:16)"""
     os.makedirs(temp_dir, exist_ok=True)
-    n_cards = len(cards)
+    if len(cards) != len(script_phrases):
+        log(f"⚠️ Décalage cartes/phrases ({len(cards)} cartes vs {len(script_phrases)} phrases) -> alignement sur le minimum.")
+    n_cards = min(len(cards), len(script_phrases))
+    if n_cards == 0:
+        raise ValueError("Aucune carte ou phrase disponible pour la compilation vidéo.")
     zone_label = "FRANCE" if zone == "france" else ("HAUTS-DE-FRANCE" if zone == "hdf" else zone.upper())
     orient_label = "PAYSAGE 16:9 (1920x1080)" if orientation == "landscape" else "PORTRAIT 9:16 (1080x1920)"
     log(f"🎬 Compilation {zone_label} [{orient_label}] ({n_cards} cartes météo fixes)...")

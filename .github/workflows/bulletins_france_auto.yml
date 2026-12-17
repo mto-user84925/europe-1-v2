@@ -65,7 +65,7 @@ jobs:
           cache: 'pip'
 
       - name: 4. Installer les dépendances Python & Playwright Chromium
-        timeout-minutes: 5
+        timeout-minutes: 8
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
@@ -125,6 +125,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if ! ls output_bulletins/*.mp4 1>/dev/null 2>&1; then
+            echo "Erreur: aucun fichier MP4 généré dans output_bulletins/."
+            exit 1
+          fi
           TAG="bulletins-france-latest"
           # Supprimer l'ancienne release si existante
           gh release delete "$TAG" --yes 2>/dev/null || true
@@ -142,9 +146,9 @@ jobs:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           SFR_EMAIL: ${{ secrets.SFR_EMAIL }}
           SFR_PASSWORD: ${{ secrets.SFR_PASSWORD }}
-          TRIGGERED_BY: ${{ github.event.inputs.triggered_by || 'gregory' }}
+          TRIGGERED_BY: ${{ github.event_name == 'schedule' && 'cron' || github.event.inputs.triggered_by || 'gregory' }}
         run: |
           MODE="${{ github.event.inputs.mode || 'grand_public' }}"
-          TRIG="${{ github.event.inputs.triggered_by || 'gregory' }}"
+          TRIG="${{ github.event_name == 'schedule' && 'cron' || github.event.inputs.triggered_by || 'gregory' }}"
           ZONE_INPUT="${{ github.event.inputs.zone || 'both' }}"
           python send_bulletins_email.py "$MODE" "$TRIG" "$ZONE_INPUT"

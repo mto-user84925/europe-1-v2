@@ -68,35 +68,38 @@ def send_bulletin_notification(mode="grand_public", triggered_by="gregory", zone
     else:
         mode_label = "Grand Public" if mode == "grand_public" else ("BTP Pro" if mode == "btp" else "Complet (Grand Public & BTP)")
         release_base = "https://github.com/mto-user84925/europe-1-v2/releases/download/bulletins-france-latest"
-        
-        link_fr_paysage = f"{release_base}/bulletin_{mode}_paysage_16_9.mp4"
-        link_fr_tiktok = f"{release_base}/bulletin_{mode}_tiktok_9_16.mp4"
-        link_hdf_paysage = f"{release_base}/bulletin_hdf_{mode}_paysage_16_9.mp4"
-        link_hdf_tiktok = f"{release_base}/bulletin_hdf_{mode}_tiktok_9_16.mp4"
-        link_gest_paysage = f"{release_base}/bulletin_grand-est_{mode}_paysage_16_9.mp4"
-        link_gest_tiktok = f"{release_base}/bulletin_grand-est_{mode}_tiktok_9_16.mp4"
+        modes_to_link = ["grand_public", "btp"] if mode == "both" else [mode]
 
         buttons = []
-        if zone in ["both", "all", "france"]:
-            buttons.append(f"""
-      <div style="margin: 12px 0 6px; font-weight: 700; color: #1e293b; font-size: 15px;">🇫🇷 Bulletins Nationaux (France) :</div>
+        for m in modes_to_link:
+            m_tag = " — Grand Public" if (mode == "both" and m == "grand_public") else (" — BTP Pro" if (mode == "both" and m == "btp") else "")
+            link_fr_paysage = f"{release_base}/bulletin_{m}_paysage_16_9.mp4"
+            link_fr_tiktok = f"{release_base}/bulletin_{m}_tiktok_9_16.mp4"
+            link_hdf_paysage = f"{release_base}/bulletin_hdf_{m}_paysage_16_9.mp4"
+            link_hdf_tiktok = f"{release_base}/bulletin_hdf_{m}_tiktok_9_16.mp4"
+            link_gest_paysage = f"{release_base}/bulletin_grand-est_{m}_paysage_16_9.mp4"
+            link_gest_tiktok = f"{release_base}/bulletin_grand-est_{m}_tiktok_9_16.mp4"
+
+            if zone in ["both", "all", "france"]:
+                buttons.append(f"""
+      <div style="margin: 12px 0 6px; font-weight: 700; color: #1e293b; font-size: 15px;">🇫🇷 Bulletins Nationaux (France){m_tag} :</div>
       <a href="{link_fr_paysage}" class="btn btn-paysage" style="color:white;">📺 Télécharger le Bulletin France PAYSAGE (16:9 - 1920x1080)</a>
       <a href="{link_fr_tiktok}" class="btn btn-tiktok" style="color:white;">📱 Télécharger le Bulletin France TIKTOK (9:16 - 1080x1920)</a>
-            """)
+                """)
 
-        if zone in ["both", "all", "hdf"]:
-            buttons.append(f"""
-      <div style="margin: 16px 0 6px; font-weight: 700; color: #0284c7; font-size: 15px;">⚜️ Bulletins Régionaux (Hauts-de-France) :</div>
+            if zone in ["both", "all", "hdf"]:
+                buttons.append(f"""
+      <div style="margin: 16px 0 6px; font-weight: 700; color: #0284c7; font-size: 15px;">⚜️ Bulletins Régionaux (Hauts-de-France){m_tag} :</div>
       <a href="{link_hdf_paysage}" class="btn btn-paysage" style="color:white; background: linear-gradient(135deg, #0284c7, #0369a1);">📺 Télécharger le Bulletin HDF PAYSAGE (16:9 - 1920x1080)</a>
       <a href="{link_hdf_tiktok}" class="btn btn-tiktok" style="color:white; background: linear-gradient(135deg, #0d9488, #0f766e);">📱 Télécharger le Bulletin HDF TIKTOK (9:16 - 1080x1920)</a>
-            """)
+                """)
 
-        if zone in ["all", "grand-est"]:
-            buttons.append(f"""
-      <div style="margin: 16px 0 6px; font-weight: 700; color: #7c3aed; font-size: 15px;">🥨 Bulletins Régionaux (Grand Est) :</div>
+            if zone in ["all", "grand-est"]:
+                buttons.append(f"""
+      <div style="margin: 16px 0 6px; font-weight: 700; color: #7c3aed; font-size: 15px;">🥨 Bulletins Régionaux (Grand Est){m_tag} :</div>
       <a href="{link_gest_paysage}" class="btn btn-paysage" style="color:white; background: linear-gradient(135deg, #7c3aed, #6d28d9);">📺 Télécharger le Bulletin GRAND EST PAYSAGE (16:9 - 1920x1080)</a>
       <a href="{link_gest_tiktok}" class="btn btn-tiktok" style="color:white; background: linear-gradient(135deg, #9333ea, #7e22ce);">📱 Télécharger le Bulletin GRAND EST TIKTOK (9:16 - 1080x1920)</a>
-            """)
+                """)
 
         buttons.append(f'<a href="{releases_page}" class="btn btn-all" style="color:white; margin-top: 10px;">📂 Accéder à la page des Releases GitHub</a>')
         buttons_html = "\n".join(buttons)
@@ -196,6 +199,7 @@ def send_bulletin_notification(mode="grand_public", triggered_by="gregory", zone
     if sfr_pass:
         print(f"[EMAIL] Connexion à smtp.sfr.fr:465 pour envoi à {', '.join(recipients)}...", flush=True)
         try:
+            msg.replace_header("From", sfr_user)
             context = ssl.create_default_context()
             with smtplib.SMTP_SSL("smtp.sfr.fr", 465, context=context, timeout=25) as server:
                 server.login(sfr_user, sfr_pass)
@@ -212,4 +216,5 @@ if __name__ == "__main__":
     mode_arg = sys.argv[1] if len(sys.argv) > 1 else "grand_public"
     trig_arg = sys.argv[2] if len(sys.argv) > 2 else "gregory"
     zone_arg = sys.argv[3] if len(sys.argv) > 3 else "both"
-    send_bulletin_notification(mode_arg, trig_arg, zone_arg)
+    ok = send_bulletin_notification(mode_arg, trig_arg, zone_arg)
+    sys.exit(0 if ok else 1)
