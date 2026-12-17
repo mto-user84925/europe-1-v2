@@ -205,20 +205,42 @@ WEATHER_LABELS = {
 }
 
 def get_exact_leaflet_weather(zone_data, cities_list, day_idx, period):
-    h_target = 8 if period == 'morning' else 14
+    hours = [8, 9, 10] if period == 'morning' else [14, 15, 16]
+    severe_priority = [11, 10, 9, 8, 7, 6, 12]
+    mild_priority = [4, 3, 2, 1, 5, 0]
     result = {}
     for idx, loc in enumerate(zone_data):
         if idx >= len(cities_list):
             break
         cname = cities_list[idx]
         h_codes = loc.get('hourly', {}).get('weathercode', [])
-        idx_exact = day_idx * 24 + h_target
-        if idx_exact < len(h_codes):
-            final_code = h_codes[idx_exact]
-        elif (day_idx * 24 + 12) < len(h_codes):
-            final_code = h_codes[day_idx * 24 + 12]
+        fallback_idx = day_idx * 24 + 12
+        fallback_code = h_codes[fallback_idx] if fallback_idx < len(h_codes) else 0
+        window_codes = []
+        for h in hours:
+            h_idx = day_idx * 24 + h
+            window_codes.append(h_codes[h_idx] if h_idx < len(h_codes) else fallback_code)
+
+        severe_codes = [c for c in window_codes if c >= 6]
+        if severe_codes:
+            severe_codes.sort(key=lambda c: severe_priority.index(c) if c in severe_priority else 99)
+            final_code = severe_codes[0]
         else:
-            final_code = 0
+            counts = {}
+            max_count = 0
+            mode_code = window_codes[0]
+            for c in window_codes:
+                counts[c] = counts.get(c, 0) + 1
+                if counts[c] > max_count:
+                    max_count = counts[c]
+                    mode_code = c
+                elif counts[c] == max_count:
+                    c_prio = mild_priority.index(c) if c in mild_priority else 99
+                    m_prio = mild_priority.index(mode_code) if mode_code in mild_priority else 99
+                    if c_prio < m_prio:
+                        mode_code = c
+            final_code = mode_code
+
         if period == 'morning':
             t_val = loc.get('daily', {}).get('temperature_2m_min', [12]*7)[day_idx]
         else:
