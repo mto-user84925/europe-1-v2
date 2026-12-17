@@ -74,26 +74,26 @@ jobs:
           echo "Génération des cartes pour la zone : $ZONE_INPUT"
 
           if [ "$ZONE_INPUT" = "both" ] || [ "$ZONE_INPUT" = "all" ] || [ "$ZONE_INPUT" = "france" ]; then
-            echo "=== 1/2 Cartes France Paysage 16:9 (J+1 à J+7) ==="
+            echo "=== 1/2 Cartes France Paysage 16:9 (J+1 matin/après-midi/rafales/pluie + J+2/J+3 après-midi + éphéméride) ==="
             python generate_meteofrance_maps.py --zone france_pictos --days 8 --start-tomorrow --orientation landscape --patrick
 
-            echo "=== 2/2 Cartes France Portrait 9:16 (J+1 à J+7) ==="
+            echo "=== 2/2 Cartes France Portrait 9:16 (J+1 matin/après-midi/rafales/pluie + J+2/J+3 après-midi + éphéméride) ==="
             python generate_meteofrance_maps.py --zone france_pictos --days 8 --start-tomorrow --orientation portrait --patrick
           fi
 
           if [ "$ZONE_INPUT" = "both" ] || [ "$ZONE_INPUT" = "all" ] || [ "$ZONE_INPUT" = "hdf" ]; then
-            echo "=== 1/2 Cartes Hauts-de-France Paysage 16:9 (J+1 à J+7) ==="
+            echo "=== 1/2 Cartes Hauts-de-France Paysage 16:9 (J+1 matin/après-midi/rafales/pluie + J+2/J+3 après-midi + éphéméride) ==="
             python generate_meteofrance_maps.py --zone hdf --days 8 --start-tomorrow --orientation landscape --patrick
 
-            echo "=== 2/2 Cartes Hauts-de-France Portrait 9:16 (J+1 à J+7) ==="
+            echo "=== 2/2 Cartes Hauts-de-France Portrait 9:16 (J+1 matin/après-midi/rafales/pluie + J+2/J+3 après-midi + éphéméride) ==="
             python generate_meteofrance_maps.py --zone hdf --days 8 --start-tomorrow --orientation portrait --patrick
           fi
 
-          if [ "$ZONE_INPUT" = "both" ] || [ "$ZONE_INPUT" = "all" ] || [ "$ZONE_INPUT" = "grand-est" ]; then
-            echo "=== 1/2 Cartes Grand Est Paysage 16:9 (J+1 à J+7) ==="
+          if [ "$ZONE_INPUT" = "all" ] || [ "$ZONE_INPUT" = "grand-est" ]; then
+            echo "=== 1/2 Cartes Grand Est Paysage 16:9 (J+1 matin/après-midi/rafales/pluie + J+2/J+3 après-midi + éphéméride) ==="
             python generate_meteofrance_maps.py --zone grand-est --days 8 --start-tomorrow --orientation landscape --patrick
 
-            echo "=== 2/2 Cartes Grand Est Portrait 9:16 (J+1 à J+7) ==="
+            echo "=== 2/2 Cartes Grand Est Portrait 9:16 (J+1 matin/après-midi/rafales/pluie + J+2/J+3 après-midi + éphéméride) ==="
             python generate_meteofrance_maps.py --zone grand-est --days 8 --start-tomorrow --orientation portrait --patrick
           fi
 
@@ -125,7 +125,7 @@ jobs:
           # Créer la release avec les vidéos .mp4
           gh release create "$TAG" output_bulletins/*.mp4 \
             --title "Bulletins Météo France & HDF (Paysage & TikTok) - $(date '+%d/%m/%Y')" \
-            --notes "Bulletins météo officiels France & Hauts-de-France à J+1 (Format Paysage 16:9 broadcast + Format TikTok 9:16 avec voix off Charon). Générés automatiquement le $(date '+%d/%m/%Y à %Hh%M')." \
+            --notes "Bulletins météo officiels France & Hauts-de-France (6 séquences : demain matin, demain après-midi, rafales maximales, cumul de pluie, J+2 après-midi, J+3 après-midi + éphéméride, sans carte de vigilance ; Paysage 16:9 & TikTok 9:16, voix off Charon). Générés automatiquement le $(date '+%d/%m/%Y à %Hh%M')." \
             --latest
 
       - name: 9. Envoyer l'e-mail de notification avec liens directs

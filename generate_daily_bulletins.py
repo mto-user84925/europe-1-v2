@@ -29,176 +29,104 @@ from generate_tiktok_bulletins import (
 )
 
 SCRIPT_GRAND_PUBLIC = [
-    # CARTE 1 : J1 Matin (18 mots)
+    # CARTE 1 : J1 Matin
     "Bonjour à tous, voici votre météo nationale. Ce matin, réveil calme et agréable sous de belles éclaircies généralisées.",
-    
-    # CARTE 2 : J1 Après-midi (19 mots)
+    # CARTE 2 : J1 Après-midi
     "Pour votre après-midi, le soleil s'impose largement sur la quasi-totalité du pays avec une douceur idéale pour vos sorties.",
-    
-    # CARTE 3 : J2 (18 mots)
-    "Le lendemain, maintien de conditions clémentes et très lumineuses sur la plupart de nos régions d'est en ouest.",
-    
-    # CARTE 4 : J3 (19 mots)
-    "Le surlendemain, quelques ondées locales glisseront le long de la façade atlantique sans altérer la grande douceur générale.",
-    
-    # CARTE 5 : J4 (18 mots)
-    "Pour la suite, le soleil reprendra l'avantage dans une atmosphère très agréable et bien conforme aux normales saisonnières.",
-    
-    # CARTE 6 : J5 (18 mots)
-    "Le temps deviendra ensuite plus changeant avec de rares averses passagères et des températures restant très douces.",
-    
-    # CARTE 7 : J6 (18 mots)
-    "En fin d'échéance, un ciel partagé alternera entre nuages et belles éclaircies avec un mercure toujours de saison.",
-    
-    # CARTE 8 : J7 (18 mots)
-    "Dernière journée de prévision avec le retour d'un temps stable, calme et lumineux sur une large majorité du territoire.",
-    
-    # CARTE 9 : Éphéméride & Synthèse (16 mots)
-    "Profitez pleinement de cette météo agréable au fil des jours. À très vite avec Météo-Climat Pro !"
+    # CARTE 3 : Rafales maximales J1
+    "Côté rafales maximales de la journée, le vent reste modéré dans l'ensemble sans gêne particulière pour vos déplacements.",
+    # CARTE 4 : Cumul de pluie J1
+    "Concernant le cumul de pluie de la journée, le temps demeure calme et sec sur une large majorité du territoire.",
+    # CARTE 5 : J2 Après-midi
+    "À J+2 après-midi, maintien de conditions clémentes et très lumineuses sur la plupart de nos régions d'est en ouest.",
+    # CARTE 6 : J3 Après-midi
+    "À J+3 après-midi, quelques ondées locales glisseront près des côtes sans altérer le ressenti agréable sur le pays.",
+    # CARTE 7 : Éphéméride & Synthèse
+    "Profitez pleinement de cette météo au fil des jours avec votre éphéméride. À très vite avec Météo-Climat Pro !"
 ]
 
 SCRIPT_BTP = [
-    # CARTE 1 : J1 Matin (18 mots)
+    # CARTE 1 : J1 Matin
     "Voici votre bulletin météo BTP. Ce matin, conditions très calmes idéales pour le démarrage de vos chantiers extérieurs.",
-    
-    # CARTE 2 : J1 Après-midi (17 mots)
+    # CARTE 2 : J1 Après-midi
     "Pour l'après-midi, le soleil domine largement, parfait pour le terrassement et l'avancement de vos travaux extérieurs.",
-    
-    # CARTE 3 : J2 (17 mots)
-    "Le lendemain, maintien d'un temps sec et lumineux permettant de sécuriser toutes vos installations en plein air.",
-    
-    # CARTE 4 : J3 (18 mots)
-    "Le surlendemain, quelques ondées par l'ouest : surveillez l'adhérence des engins de chantier et les sols glissants.",
-    
-    # CARTE 5 : J4 (17 mots)
-    "Pour la suite, retour de belles éclaircies stables, très propices à la poursuite sereine de vos plannings.",
-    
-    # CARTE 6 : J5 (18 mots)
-    "Ciel plus chargé par endroits : protégez vos matériaux sensibles à l'humidité contre d'éventuelles averses locales.",
-    
-    # CARTE 7 : J6 (17 mots)
-    "Atmosphère plus fraîche et vent modéré : vérifiez systématiquement l'amarrage de vos échafaudages et la grue.",
-    
-    # CARTE 8 : J7 (18 mots)
-    "Fin d'échéance calme et propice à la finalisation de vos travaux en cours sur l'ensemble des chantiers.",
-    
-    # CARTE 9 : Synthèse (17 mots)
-    "Restez vigilants sur l'évolution du vent. Très bonne semaine à vos équipes avec Météo BTP !"
+    # CARTE 3 : Rafales maximales J1
+    "Côté rafales maximales de la journée, le vent reste maîtrisé et compatible avec vos opérations de levage et d'échafaudages.",
+    # CARTE 4 : Cumul de pluie J1
+    "Concernant le cumul de pluie de la journée, les précipitations restent absentes ou très faibles sur l'ensemble des chantiers.",
+    # CARTE 5 : J2 Après-midi
+    "À J+2 après-midi, maintien d'un temps sec et lumineux permettant de sécuriser toutes vos installations en plein air.",
+    # CARTE 6 : J3 Après-midi
+    "À J+3 après-midi, quelques passages nuageux par l'ouest : surveillez l'adhérence des engins et l'humidité des sols.",
+    # CARTE 7 : Éphéméride & Synthèse
+    "Restez vigilants sur l'évolution du vent et des précipitations. Très bonne semaine à vos équipes avec Météo BTP !"
 ]
 
 SCRIPT_HDF_GRAND_PUBLIC = [
-    # CARTE 1 : J1 Matin (19 mots)
+    # CARTE 1 : J1 Matin
     "Bonjour à tous, bienvenue pour votre météo des Hauts-de-France. Ce matin, réveil calme et lumineux sur l'ensemble de notre région.",
-    
-    # CARTE 2 : J1 Après-midi (20 mots)
+    # CARTE 2 : J1 Après-midi
     "Pour votre après-midi, de très belles éclaircies s'imposent de la Côte d'Opale jusqu'à l'Aisne dans une atmosphère très agréable.",
-    
-    # CARTE 3 : J2 (18 mots)
-    "Le lendemain, maintien de conditions clémentes et ensoleillées sur l'ensemble des départements du Nord et de la Picardie.",
-    
-    # CARTE 4 : J3 (19 mots)
-    "Le surlendemain, le ciel se voilera légèrement par le littoral avec quelques nuages sans conséquence sur la douceur ambiante.",
-    
-    # CARTE 5 : J4 (18 mots)
-    "Pour la suite, retour de belles plages ensoleillées entre Flandres, Artois et bassin picard avec des températures de saison.",
-    
-    # CARTE 6 : J5 (18 mots)
-    "Le temps deviendra ensuite plus mitigé avec une alternance de passages nuageux et d'éclaircies passagères sur la région.",
-    
-    # CARTE 7 : J6 (17 mots)
-    "En fin d'échéance, un temps variable persistera avec un thermomètre restant stationnaire et agréable pour la saison.",
-    
-    # CARTE 8 : J7 (17 mots)
-    "Dernière journée de prévision sous un ciel bien dégagé et calme sur la quasi-totalité des Hauts-de-France.",
-    
-    # CARTE 9 : Éphéméride & Synthèse (16 mots)
-    "Profitez pleinement de ces belles journées dans notre région. À très vite avec Météo-Climat Pro !"
+    # CARTE 3 : Rafales maximales J1
+    "Concernant les rafales maximales de la journée, le vent souffle de façon modérée près du littoral et reste calme dans les terres.",
+    # CARTE 4 : Cumul de pluie J1
+    "Côté cumul de pluie de la journée, les précipitations demeurent très discrètes ou nulles du Nord jusqu'à l'Oise.",
+    # CARTE 5 : J2 Après-midi
+    "À J+2 après-midi, maintien de conditions clémentes et lumineuses sur l'ensemble des départements du Nord et de la Picardie.",
+    # CARTE 6 : J3 Après-midi
+    "À J+3 après-midi, le ciel se voilera légèrement par le littoral avec quelques nuages sans conséquence sur la région.",
+    # CARTE 7 : Éphéméride & Synthèse
+    "Profitez pleinement de ces belles journées dans les Hauts-de-France avec votre éphéméride. À très vite avec Météo-Climat Pro !"
 ]
 
 SCRIPT_HDF_BTP = [
-    # CARTE 1 : J1 Matin (18 mots)
+    # CARTE 1 : J1 Matin
     "Voici votre bulletin météo BTP pour les Hauts-de-France. Ce matin, conditions sèches et favorables au démarrage des chantiers.",
-    
-    # CARTE 2 : J1 Après-midi (19 mots)
+    # CARTE 2 : J1 Après-midi
     "Pour l'après-midi, temps très calme et lumineux, idéal pour les travaux de gros œuvre et de voirie dans toute la région.",
-    
-    # CARTE 3 : J2 (18 mots)
-    "Le lendemain, maintien d'un temps sec sur le Nord et la Picardie pour poursuivre vos opérations extérieures en toute sérénité.",
-    
-    # CARTE 4 : J3 (18 mots)
-    "Le surlendemain, vent modéré en bord de mer et ciel plus voilé : surveillez la prise au vent sur les échafaudages côtiers.",
-    
-    # CARTE 5 : J4 (17 mots)
-    "Pour la suite, de belles fenêtres d'éclaircies stables permettent de cadencer vos plannings de terrassement.",
-    
-    # CARTE 6 : J5 (18 mots)
-    "Ciel plus incertain avec quelques ondées éparses : protégez vos zones de stockage et matériaux sensibles à l'humidité.",
-    
-    # CARTE 7 : J6 (18 mots)
-    "Conditions plus fraîches avec de rares averses : pensez à vérifier l'adhérence des engins de manutention sur les pistes.",
-    
-    # CARTE 8 : J7 (17 mots)
-    "Fin d'échéance calme et propice à l'avancement normal de tous vos chantiers sur l'ensemble de la région.",
-    
-    # CARTE 9 : Synthèse (18 mots)
+    # CARTE 3 : Rafales maximales J1
+    "Côté rafales maximales de la journée, restez attentifs près de la Côte d'Opale tandis que le vent demeure faible à l'intérieur.",
+    # CARTE 4 : Cumul de pluie J1
+    "Concernant le cumul de pluie de la journée, le temps reste globalement sec et propice au coulage et au terrassement.",
+    # CARTE 5 : J2 Après-midi
+    "À J+2 après-midi, maintien d'un temps sec sur le Nord et la Picardie pour poursuivre vos opérations extérieures en toute sérénité.",
+    # CARTE 6 : J3 Après-midi
+    "À J+3 après-midi, vent modéré en bord de mer et ciel plus voilé : surveillez la prise au vent sur les échafaudages côtiers.",
+    # CARTE 7 : Éphéméride & Synthèse
     "Restez vigilants sur les rafales en zone exposée. Excellente semaine à vos équipes avec Météo BTP !"
 ]
 
 SCRIPT_GRAND_EST_GRAND_PUBLIC = [
-    # CARTE 1 : J1 Matin (19 mots)
+    # CARTE 1 : J1 Matin
     "Bonjour à tous, bienvenue pour votre bulletin météo du Grand Est. Ce matin, réveil calme sur l'ensemble de notre grande région.",
-
-    # CARTE 2 : J1 Après-midi (20 mots)
-    "Pour votre après-midi, de belles éclaircies s'imposent de l'Alsace à la Champagne dans une atmosphère douce et très agréable.",
-
-    # CARTE 3 : J2 (18 mots)
-    "Le lendemain, maintien de conditions clémentes sur l'Alsace, la Lorraine et la Champagne-Ardenne dans la douceur automnale.",
-
-    # CARTE 4 : J3 (19 mots)
-    "Le surlendemain, le ciel se voilera progressivement sur les Vosges avec quelques nuages sans conséquence sur les plaines alsaciennes.",
-
-    # CARTE 5 : J4 (18 mots)
-    "Pour la suite, retour de belles éclaircies entre la plaine du Rhin et le massif des Ardennes avec des températures de saison.",
-
-    # CARTE 6 : J5 (18 mots)
-    "Le temps deviendra plus mitigé avec une alternance de passages nuageux et d'éclaircies passagères sur la région.",
-
-    # CARTE 7 : J6 (18 mots)
-    "En fin d'échéance, un temps variable persistera avec un thermomètre restant agréable de Strasbourg à Reims.",
-
-    # CARTE 8 : J7 (17 mots)
-    "Dernière journée de prévision sous un ciel bien dégagé sur la quasi-totalité du Grand Est avec de belles éclaircies.",
-
-    # CARTE 9 : Éphéméride & Synthèse (16 mots)
-    "Profitez pleinement de ces belles journées dans notre grande région. À très vite avec Météo-Climat Pro !"
+    # CARTE 2 : J1 Après-midi
+    "Pour votre après-midi, de belles éclaircies s'imposent de l'Alsace à la Champagne dans une atmosphère très agréable.",
+    # CARTE 3 : Rafales maximales J1
+    "Concernant les rafales maximales de la journée, le vent reste généralement discret des plaines alsaciennes jusqu'aux Ardennes.",
+    # CARTE 4 : Cumul de pluie J1
+    "Côté cumul de pluie de la journée, le temps demeure sec dans l'ensemble sans arrosage notable sur la région.",
+    # CARTE 5 : J2 Après-midi
+    "À J+2 après-midi, maintien de conditions clémentes sur l'Alsace, la Lorraine et la Champagne-Ardenne.",
+    # CARTE 6 : J3 Après-midi
+    "À J+3 après-midi, le ciel se voilera progressivement sur les Vosges avec quelques nuages passagers.",
+    # CARTE 7 : Éphéméride & Synthèse
+    "Profitez pleinement de ces belles journées dans le Grand Est avec votre éphéméride. À très vite avec Météo-Climat Pro !"
 ]
 
 SCRIPT_GRAND_EST_BTP = [
-    # CARTE 1 : J1 Matin (18 mots)
+    # CARTE 1 : J1 Matin
     "Voici votre bulletin météo BTP pour le Grand Est. Ce matin, conditions sèches et favorables au démarrage des chantiers.",
-
-    # CARTE 2 : J1 Après-midi (19 mots)
+    # CARTE 2 : J1 Après-midi
     "Pour l'après-midi, temps calme et lumineux, idéal pour les travaux de gros œuvre et de voirie de l'Alsace à la Marne.",
-
-    # CARTE 3 : J2 (18 mots)
-    "Le lendemain, maintien d'un temps sec de Strasbourg à Reims pour poursuivre vos opérations extérieures en toute sérénité.",
-
-    # CARTE 4 : J3 (18 mots)
-    "Le surlendemain, ciel plus voilé sur les Vosges et les Ardennes : anticipez le séchage des enduits et bétons en altitude.",
-
-    # CARTE 5 : J4 (17 mots)
-    "Pour la suite, belles fenêtres d'éclaircies stables entre plaines champenoises et Alsace pour vos plannings de terrassement.",
-
-    # CARTE 6 : J5 (18 mots)
-    "Ciel plus incertain avec quelques ondées éparses : protégez vos zones de stockage et matériaux sensibles à l'humidité.",
-
-    # CARTE 7 : J6 (18 mots)
-    "Conditions plus fraîches avec de rares averses : vérifiez l'adhérence des engins sur les pistes et zones de manutention.",
-
-    # CARTE 8 : J7 (17 mots)
-    "Fin d'échéance calme et propice à la finalisation de vos travaux en cours sur l'ensemble du Grand Est.",
-
-    # CARTE 9 : Synthèse (18 mots)
+    # CARTE 3 : Rafales maximales J1
+    "Côté rafales maximales de la journée, les pointes restent modérées et compatibles avec l'ensemble de vos chantiers en hauteur.",
+    # CARTE 4 : Cumul de pluie J1
+    "Concernant le cumul de pluie de la journée, les conditions restent sèches pour vos travaux extérieurs et de voirie.",
+    # CARTE 5 : J2 Après-midi
+    "À J+2 après-midi, maintien d'un temps sec de Strasbourg à Reims pour poursuivre vos opérations extérieures en toute sérénité.",
+    # CARTE 6 : J3 Après-midi
+    "À J+3 après-midi, ciel plus voilé sur les Vosges et les Ardennes : anticipez le séchage des enduits et bétons.",
+    # CARTE 7 : Éphéméride & Synthèse
     "Restez vigilants sur les rafales en zone exposée. Excellente semaine à vos équipes avec Météo BTP !"
 ]
 
@@ -293,7 +221,7 @@ def main():
     parser.add_argument("--mode", choices=["grand_public", "btp", "both"], default="grand_public",
                         help="Mode de rédaction du bulletin (grand_public, btp, ou both)")
     parser.add_argument("--zone", choices=["france", "hdf", "grand-est", "both", "all"], default="both",
-                        help="Zone(s) à générer : france, hdf, grand-est, both ou all (défaut: both = france + hdf + grand-est)")
+                        help="Zone(s) à générer : france, hdf, grand-est, both (france + hdf) ou all (france + hdf + grand-est)")
     parser.add_argument("--output-dir", default=None, help="Dossier de sortie")
     args = parser.parse_args()
 
@@ -306,7 +234,12 @@ def main():
     output_dir = args.output_dir if args.output_dir else os.path.join(cur_dir, "output_bulletins")
     os.makedirs(output_dir, exist_ok=True)
 
-    zones = ["france", "hdf", "grand-est"] if args.zone in ["both", "all"] else [args.zone]
+    if args.zone == "both":
+        zones = ["france", "hdf"]
+    elif args.zone == "all":
+        zones = ["france", "hdf", "grand-est"]
+    else:
+        zones = [args.zone]
     for z in zones:
         cards = collect_cards(z, maps_dir, orientation="landscape")
         log(f"📋 {len(cards)} cartes trouvées pour {z.upper()} dans {maps_dir}")

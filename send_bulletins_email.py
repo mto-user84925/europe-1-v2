@@ -91,7 +91,7 @@ def send_bulletin_notification(mode="grand_public", triggered_by="gregory", zone
       <a href="{link_hdf_tiktok}" class="btn btn-tiktok" style="color:white; background: linear-gradient(135deg, #0d9488, #0f766e);">📱 Télécharger le Bulletin HDF TIKTOK (9:16 - 1080x1920)</a>
             """)
 
-        if zone in ["both", "all", "grand-est"]:
+        if zone in ["all", "grand-est"]:
             buttons.append(f"""
       <div style="margin: 16px 0 6px; font-weight: 700; color: #7c3aed; font-size: 15px;">🥨 Bulletins Régionaux (Grand Est) :</div>
       <a href="{link_gest_paysage}" class="btn btn-paysage" style="color:white; background: linear-gradient(135deg, #7c3aed, #6d28d9);">📺 Télécharger le Bulletin GRAND EST PAYSAGE (16:9 - 1920x1080)</a>
@@ -107,6 +107,8 @@ def send_bulletin_notification(mode="grand_public", triggered_by="gregory", zone
             zone_text = "France"
         elif zone == "grand-est":
             zone_text = "Grand Est"
+        elif zone == "both":
+            zone_text = "France & Hauts-de-France"
         else:
             zone_text = "France, Hauts-de-France & Grand Est"
 
@@ -150,9 +152,10 @@ def send_bulletin_notification(mode="grand_public", triggered_by="gregory", zone
 
     <div class="card">
       <strong>Points clés du bulletin :</strong><br>
+      • Déroulé en 6 séquences + Éphéméride (demain matin, demain après-midi, rafales maximales, cumul de pluie, J+2 après-midi, J+3 après-midi et éphéméride).<br>
       • Format double : Paysage 16:9 broadcast + Portrait 9:16 mobile.<br>
       • Voix métropolitaine posée et articulée (+2% tempo).<br>
-      • Températures réelles et cohérentes affichées à l'écran.<br>
+      • Températures, rafales et cumuls de pluie réels et cohérents affichés à l'écran.<br>
       • Conforme aux standards Météo-Climat Pro (zéro mot Celsius).
     </div>
 

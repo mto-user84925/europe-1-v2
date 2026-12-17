@@ -121,31 +121,19 @@ def collect_cards(zone, maps_dir, orientation="landscape"):
     if zone == "france":
         prefix = "carte"
         eph_name = f"carte_france_pictos_ephemeride{suffix}.jpg"
-        labels = [
-            ("Demain Matin (J+1)", f"{prefix}_J1_matin{suffix}.jpg"),
-            ("Demain Après-midi (J+1)", f"{prefix}_J1_apresmidi{suffix}.jpg"),
-            ("Dimanche (J+2)", f"{prefix}_J2_apresmidi{suffix}.jpg"),
-            ("Lundi (J+3)", f"{prefix}_J3_apresmidi{suffix}.jpg"),
-            ("Mardi (J+4)", f"{prefix}_J4_apresmidi{suffix}.jpg"),
-            ("Mercredi (J+5)", f"{prefix}_J5_apresmidi{suffix}.jpg"),
-            ("Jeudi (J+6)", f"{prefix}_J6_apresmidi{suffix}.jpg"),
-            ("Vendredi (J+7)", f"{prefix}_J7_apresmidi{suffix}.jpg"),
-            ("Éphéméride", eph_name)
-        ]
-    else:  # Régional (hdf, cvl, etc.)
+    else:  # Régional (hdf, cvl, grand-est, etc.)
         prefix = f"carte_{zone}"
         eph_name = f"carte_{zone}_ephemeride{suffix}.jpg"
-        labels = [
-            ("Demain Matin (J+1)", f"{prefix}_J1_matin{suffix}.jpg"),
-            ("Demain Après-midi (J+1)", f"{prefix}_J1_apresmidi{suffix}.jpg"),
-            ("Dimanche (J+2)", f"{prefix}_J2_apresmidi{suffix}.jpg"),
-            ("Lundi (J+3)", f"{prefix}_J3_apresmidi{suffix}.jpg"),
-            ("Mardi (J+4)", f"{prefix}_J4_apresmidi{suffix}.jpg"),
-            ("Mercredi (J+5)", f"{prefix}_J5_apresmidi{suffix}.jpg"),
-            ("Jeudi (J+6)", f"{prefix}_J6_apresmidi{suffix}.jpg"),
-            ("Vendredi (J+7)", f"{prefix}_J7_apresmidi{suffix}.jpg"),
-            ("Éphéméride", eph_name)
-        ]
+
+    labels = [
+        ("Demain Matin (J+1)", f"{prefix}_J1_matin{suffix}.jpg"),
+        ("Demain Après-midi (J+1)", f"{prefix}_J1_apresmidi{suffix}.jpg"),
+        ("Rafales Maximales (J+1)", f"{prefix}_J1_gusts{suffix}.jpg"),
+        ("Cumul de Pluie (J+1)", f"{prefix}_J1_precip{suffix}.jpg"),
+        ("J+2 Après-midi", f"{prefix}_J2_apresmidi{suffix}.jpg"),
+        ("J+3 Après-midi", f"{prefix}_J3_apresmidi{suffix}.jpg"),
+        ("Éphéméride", eph_name)
+    ]
 
     for label, filename in labels:
         p = os.path.join(maps_dir, filename)
@@ -161,12 +149,6 @@ def collect_cards(zone, maps_dir, orientation="landscape"):
                 p_nat_png = p_nat.replace(".jpg", ".png")
                 if os.path.exists(p_nat_png):
                     p = p_nat_png
-
-        # Fallback si J7 non présent
-        if not os.path.exists(p) and "J7" in filename:
-            fb = p.replace("J7", "J6")
-            if os.path.exists(fb):
-                p = fb
 
         # Fallback orientation inverse (portrait <-> paysage) si absent
         if not os.path.exists(p):
@@ -277,6 +259,75 @@ def format_card_spatial_summary(zone, exact_data):
         "f_city": f"{min_city} ({min_info['temp']} degrés)",
         "c_city": f"{max_city} ({max_info['temp']} degrés)",
     }
+
+def get_exact_gusts_precip_summary(zone_data, cities_list, day_idx=0):
+    """Calcule les rafales max (arrondies de 5 en 5) et les cumuls de pluie exacts affichés par index.html pour la journée."""
+    gust_list = []
+    rain_list = []
+    h_start = day_idx * 24
+    h_end = h_start + 24
+
+    for idx, loc in enumerate(zone_data):
+        if idx >= len(cities_list):
+            break
+        cname = cities_list[idx]
+        daily = loc.get('daily', {})
+        hourly = loc.get('hourly', {})
+
+        g_daily = daily.get('wind_gusts_10m_max', [])
+        if day_idx < len(g_daily) and g_daily[day_idx] is not None:
+            raw_g = float(g_daily[day_idx])
+        else:
+            g_chunk = [float(x) for x in hourly.get('wind_gusts_10m', [])[h_start:h_end] if x is not None]
+            raw_g = max(g_chunk) if g_chunk else 0.0
+        g_round = int(math.floor(raw_g / 5.0 + 0.5)) * 5
+        gust_list.append((cname, g_round))
+
+        p_daily = daily.get('precipitation_sum', [])
+        if day_idx < len(p_daily) and p_daily[day_idx] is not None:
+            raw_p = float(p_daily[day_idx])
+        else:
+            p_chunk = [float(x) for x in hourly.get('precipitation', [])[h_start:h_end] if x is not None]
+            raw_p = sum(p_chunk)
+        if raw_p == 0:
+            p_round = 0
+        elif raw_p < 2.5:
+            p_round = 1
+        else:
+            p_round = int(math.floor(raw_p / 5.0 + 0.5)) * 5
+        rain_list.append((cname, p_round))
+
+    total = len(gust_list)
+    if not total:
+        return {"gust_desc": "Rafales non disponibles", "rain_desc": "Cumuls non disponibles"}
+
+    max_g_city, max_g = max(gust_list, key=lambda x: x[1])
+    min_g_city, min_g = min(gust_list, key=lambda x: x[1])
+    windy = sorted([(c, v) for c, v in gust_list if v >= 35], key=lambda x: -x[1])
+    if max_g < 35:
+        gust_desc = (
+            f"Vent calme à faible sous 35 km/h sur l'ensemble des {total} communes "
+            f"(max {max_g} km/h à {max_g_city}, min {min_g} km/h à {min_g_city})."
+        )
+    else:
+        top_w = ", ".join(f"{c} ({v} km/h)" for c, v in windy[:4])
+        gust_desc = (
+            f"Pic maximal à {max_g} km/h à {max_g_city} (min {min_g} km/h à {min_g_city}). "
+            f"Secteurs les plus ventés : {top_w}."
+        )
+
+    wet = sorted([(c, v) for c, v in rain_list if v > 0], key=lambda x: -x[1])
+    if not wet:
+        rain_desc = f"Temps sec : 0 mm de pluie sur l'ensemble des {total} communes."
+    else:
+        max_r_city, max_r = wet[0]
+        top_r = ", ".join(f"{c} ({v} mm)" for c, v in wet[:4])
+        rain_desc = (
+            f"Cumul maximal à {max_r} mm à {max_r_city} ({len(wet)}/{total} communes arrosées). "
+            f"Secteurs les plus arrosés : {top_r}."
+        )
+
+    return {"gust_desc": gust_desc, "rain_desc": rain_desc}
 
 def load_hourly_btp_stats(zone, maps_dir):
     """Extrait du CSV horaire les rafales maximales et les cumuls de pluie par date pour le BTP"""
@@ -515,14 +566,13 @@ def generate_script_from_data(zone, cards, api_key, maps_dir, mode="grand_public
         card_configs = [
             (1, 0, "morning", "MATIN"),
             (2, 0, "afternoon", "APRÈS-MIDI"),
-            (3, 1, "afternoon", "APRÈS-MIDI"),
-            (4, 2, "afternoon", "APRÈS-MIDI"),
-            (5, 3, "afternoon", "APRÈS-MIDI"),
-            (6, 4, "afternoon", "APRÈS-MIDI"),
-            (7, 5, "afternoon", "APRÈS-MIDI"),
-            (8, 6, "afternoon", "APRÈS-MIDI"),
+            (3, 0, "gusts", "RAFALES MAXIMALES DE LA JOURNÉE"),
+            (4, 0, "precip", "CUMUL DE PLUIE DE LA JOURNÉE"),
+            (5, 1, "afternoon", "APRÈS-MIDI"),
+            (6, 2, "afternoon", "APRÈS-MIDI"),
         ]
 
+        gp_cache = {}
         for card_num, day_idx, period, period_label in card_configs:
             if day_idx >= len(target_dates):
                 continue
@@ -549,7 +599,36 @@ def generate_script_from_data(zone, cards, api_key, maps_dir, mode="grand_public
             else:
                 pluie_detail = " | PLUIE : temps sec"
 
-            if zone_data and cities:
+            if period == "gusts":
+                if zone_data and cities:
+                    if day_idx not in gp_cache:
+                        gp_cache[day_idx] = get_exact_gusts_precip_summary(zone_data, cities, day_idx)
+                    g_desc = gp_cache[day_idx]["gust_desc"]
+                else:
+                    if raw_gust >= 35:
+                        rounded_gust = int(round(raw_gust / 5.0) * 5)
+                        g_desc = f"Pic de rafales à {rounded_gust} km/h vers {h_stat.get('gust_city', 'la région')}."
+                    else:
+                        g_desc = "Vent faible à modéré, rafales restant sous les 35 km/h."
+                summary_lines.append(
+                    f"- CARTE {card_num} ({date_label.upper()} - {period_label}) : "
+                    f"Carte des rafales maximales (AUCUNE température à citer). {g_desc}"
+                )
+            elif period == "precip":
+                if zone_data and cities:
+                    if day_idx not in gp_cache:
+                        gp_cache[day_idx] = get_exact_gusts_precip_summary(zone_data, cities, day_idx)
+                    r_desc = gp_cache[day_idx]["rain_desc"]
+                else:
+                    if h_stat.get("max_rain", 0) >= 1.0:
+                        r_desc = f"Cumul maximal jusqu'à {h_stat['max_rain']:.0f} mm vers {h_stat.get('rain_city', 'la région')}."
+                    else:
+                        r_desc = "Temps sec sur la journée (0 mm)."
+                summary_lines.append(
+                    f"- CARTE {card_num} ({date_label.upper()} - {period_label}) : "
+                    f"Carte des cumuls de pluie de la journée (AUCUNE température à citer). {r_desc}"
+                )
+            elif zone_data and cities:
                 exact = get_exact_leaflet_weather(zone_data, cities, day_idx, period)
                 c_summary = format_card_spatial_summary(zone, exact)
 
@@ -602,16 +681,16 @@ def generate_script_from_data(zone, cards, api_key, maps_dir, mode="grand_public
         audience = f"un bulletin météo TV broadcast professionnel de très haute précision technique, destiné aux professionnels du BTP (chefs de chantier, artisans, conducteurs de travaux, compagnons) pour {zone_title}."
         if zone == "cvl":
             intro_rule = f'La Phrase 1 DOIT impérativement commencer exactement par : "Voici votre bulletin météo BTP pour la région Centre-Val de Loire, avec un focus sur Blois et le Loir-et-Cher. On commence {start_phrase_cue}, avec..."'
-            phrase_9_desc = "Heure de fin de journée chantier, consignes de sécurité pour le Centre-Val de Loire et le secteur de Blois, et mot de conclusion chaleureux signé Météo BTP et Météo-Climat Pro."
+            phrase_7_desc = "Heure de fin de journée chantier, consignes de sécurité pour le Centre-Val de Loire et le secteur de Blois, et mot de conclusion chaleureux signé Météo BTP et Météo-Climat Pro."
         elif zone == "hdf":
             intro_rule = f'La Phrase 1 DOIT impérativement commencer exactement par : "Voici votre bulletin météo BTP pour les Hauts-de-France. On commence {start_phrase_cue}, avec..."'
-            phrase_9_desc = "Heure de fin de journée chantier, consignes de sécurité pour les Hauts-de-France, et mot de conclusion chaleureux signé Météo BTP et Météo-Climat Pro."
+            phrase_7_desc = "Heure de fin de journée chantier, consignes de sécurité pour les Hauts-de-France, et mot de conclusion chaleureux signé Météo BTP et Météo-Climat Pro."
         elif zone in ("grand-est", "grandest"):
             intro_rule = f'La Phrase 1 DOIT impérativement commencer exactement par : "Voici votre bulletin météo BTP pour le Grand Est. On commence {start_phrase_cue}, avec..."'
-            phrase_9_desc = "Heure de fin de journée chantier, consignes de sécurité pour le Grand Est, et mot de conclusion chaleureux signé Météo BTP et Météo-Climat Pro."
+            phrase_7_desc = "Heure de fin de journée chantier, consignes de sécurité pour le Grand Est, et mot de conclusion chaleureux signé Météo BTP et Météo-Climat Pro."
         else:
             intro_rule = f'La Phrase 1 DOIT impérativement commencer exactement par : "Voici votre bulletin météo BTP. On commence {start_phrase_cue}, avec..."'
-            phrase_9_desc = "Heure de fin de journée chantier, consignes de sécurité, et mot de conclusion chaleureux signé Météo BTP et Météo-Climat Pro."
+            phrase_7_desc = "Heure de fin de journée chantier, consignes de sécurité, et mot de conclusion chaleureux signé Météo BTP et Météo-Climat Pro."
         specific_rules = """5. MODE VISIO & RESPECT STRICT DU CONTRASTE SPATIAL (RÈGLE INVIOLABLE) :
    - Tu disposes DIRECTEMENT de l'image de chaque carte météo haute définition transmise dans ce prompt. OBSERVE-LA ATTENTIVEMENT !
    - Si la carte ou la fiche technique indique un contraste ou un phénomène marginal (ex: 20 villes sous les nuages ou le soleil et 1 seule sous une ondée comme Le Grand-Pressigny ou Le Blanc), INTERDICTION FORMELLE de dire qu'il pleut partout ou sur la région !
@@ -637,13 +716,13 @@ def generate_script_from_data(zone, cards, api_key, maps_dir, mode="grand_public
         specific_rules = """5. CONSEILS GRAND PUBLIC & SORTIES :
    - Décris l'ambiance météo de manière vivante (soleil, éclaircies, parapluie nécessaire ou non, ressenti doux ou frais).
    - Donne des conseils pour les sorties, activités de plein air et le week-end."""
-        phrase_9_desc = "Synthèse générale de la semaine, éphéméride, et mot de conclusion chaleureux signé Météo-Climat Pro."
+        phrase_7_desc = "Synthèse générale jusqu'à J+3, éphéméride, et mot de conclusion chaleureux signé Météo-Climat Pro."
 
     prompt_text = f"""{persona}
 Tu rédiges le script oral complet d'{audience}
 RÈGLE ABSOLUE : Le bulletin commence {start_phrase_cue}.
 
-Voici la fiche technique DÉTAILLÉE CARTE PAR CARTE (les températures indiquées correspondent EXACTEMENT aux chiffres dessinés sur chaque carte) :
+Voici la fiche technique DÉTAILLÉE CARTE PAR CARTE (les températures, rafales et cumuls indiqués correspondent EXACTEMENT aux chiffres dessinés sur chaque carte) :
 {chr(10).join(summary_lines)}
 
 EXIGENCES ÉDITORIALES DE HAUTE PRÉCISION :
@@ -652,9 +731,9 @@ EXIGENCES ÉDITORIALES DE HAUTE PRÉCISION :
 2. INTERDICTION FORMELLE DE CITER DES NOMS DE PERSONNES (RÈGLE INVIOLABLE) :
    - Ne dis JAMAIS "Patrick Marlière", "Patrick" ni aucun nom de présentateur ! Tu ne te présentes JAMAIS sous un nom personnel. Le bulletin est anonyme et signé uniquement par "Météo-Climat Pro" et "Météo BTP".
 3. COHÉRENCE NUMÉRIQUE STRICTE AVEC LES CARTES (RÈGLE INVIOLABLE) :
-   - Pour CHAQUE carte 1 à 8, cite EXACTEMENT les villes et les températures fournies entre parenthèses dans la fiche technique.
-   - INTERDICTION FORMELLE d'inventer, arrondir ou modifier les températures ou les rafales ! Si la fiche indique "PONTARLIER (8 degrés)", tu écris obligatoirement "8 degrés à Pontarlier", et JAMAIS 10 degrés ! Si elle indique "BASTIA (21 degrés)", écris "21 degrés à Bastia" ! Si elle indique "BREST (23 degrés)", écris "23 degrés à Brest" ! Si elle indique "BORDEAUX (32 degrés)", écris "32 degrés à Bordeaux" !
-   - Ne recopie JAMAIS les températures d'une carte précédente sur la carte suivante. Chaque carte a ses propres températures uniques.
+   - Pour CHAQUE carte 1 à 6, cite EXACTEMENT les valeurs (températures pour cartes 1, 2, 5, 6 ; rafales en km/h arrondies de 5 en 5 pour la carte 3 ; cumuls de pluie en millimètres pour la carte 4) fournies dans la fiche technique.
+   - INTERDICTION FORMELLE d'inventer, arrondir ou modifier les températures, rafales ou cumuls ! Si la fiche indique "PONTARLIER (8 degrés)", tu écris obligatoirement "8 degrés à Pontarlier", et JAMAIS 10 degrés !
+   - Ne recopie JAMAIS les valeurs d'une carte précédente sur la carte suivante. Chaque carte a ses propres données uniques.
 4. BAN ABSOLU DU MOT 'CELSIUS' (RÈGLE INVIOLABLE) :
    - Ne dis JAMAIS "degrés Celsius" ni "Celsius" ! Dis uniquement "degrés" ou le chiffre brut (ex: "6 degrés", "25 degrés"). N'écris jamais le symbole °C.
 {specific_rules}
@@ -663,10 +742,13 @@ EXIGENCES ÉDITORIALES DE HAUTE PRÉCISION :
    - Pour respecter cette durée, chaque phrase doit faire STRICTEMENT entre 16 et 22 mots (JAMAIS plus de 24 mots par phrase !). Diction dynamique, naturelle, concise et percutante. N'utilise aucun placeholder entre crochets.
 
 Structure des {len(cards)} phrases dans l'ordre EXACT :
-- Phrase 1 (CARTE 1 : Matin)
-- Phrase 2 (CARTE 2 : Après-midi)
-- Phrases 3 à 8 (CARTES 3 à 8 : Après-midi des jours suivants)
-- Phrase 9 (CARTE 9 : Éphéméride & Synthèse) : {phrase_9_desc}
+- Phrase 1 (CARTE 1 : Temps demain matin)
+- Phrase 2 (CARTE 2 : Temps demain après-midi)
+- Phrase 3 (CARTE 3 : Rafales maximales de la journée — vent et rafales en km/h)
+- Phrase 4 (CARTE 4 : Cumul de pluie de la journée — cumuls en mm ou temps sec)
+- Phrase 5 (CARTE 5 : Temps à J+2 après-midi)
+- Phrase 6 (CARTE 6 : Temps à J+3 après-midi)
+- Phrase 7 (CARTE 7 : Éphéméride & Synthèse) : {phrase_7_desc}
 
 Réponds UNIQUEMENT par un objet JSON valide avec la clé "phrases" contenant le tableau des {len(cards)} phrases :
 {{"phrases": ["phrase 1", "phrase 2", ..., "phrase {len(cards)}"]}}"""
@@ -778,31 +860,27 @@ Réponds UNIQUEMENT par un objet JSON valide avec la clé "phrases" contenant le
             except Exception as e_parse:
                 log(f"⚠️ Erreur parsing réponse IA ({e_parse})")
 
-    # Fallback propre à J+1 calibré strictement sous 1m30 (16-22 mots par phrase)
+    # Fallback propre à J+1 calibré strictement sous 1m30 (7 phrases correspondant aux 7 cartes)
     log(f"ℹ️ Utilisation du fallback statique sécurisé ({mode})")
     if mode == "btp":
         return [
             f"Voici votre bulletin météo BTP. On commence {start_phrase_cue} avec des conditions calmes idéales pour démarrer vos chantiers.",
-            "Pour l'après-midi, le soleil s'impose largement, parfait pour la poursuite des travaux extérieurs et du terrassement.",
-            "Le lendemain, maintien d'un temps sec et clément pour sécuriser vos installations en toute sérénité.",
-            "Le surlendemain, quelques passages nuageux par l'ouest : surveillez l'adhérence des engins et les sols glissants.",
-            "Vendredi, grande douceur sous un ciel très lumineux, veillez à la bonne hydratation des équipes.",
-            "Samedi, ciel plus changeant avec de rares averses locales, protégez vos matériaux sensibles à l'humidité.",
-            "Dimanche, atmosphère plus fraîche et vent sensible : contrôlez l'amarrage de vos échafaudages et grues.",
-            "Lundi prochain, poursuite de conditions de saison, très favorables à l'avancement de vos plannings de travaux.",
-            "Restez vigilants sur l'évolution du vent. Très bonne semaine à vos équipes avec Météo BTP et Météo-Climat Pro !"
+            "Pour votre après-midi, le soleil et les éclaircies dominent largement, parfait pour vos travaux extérieurs et le terrassement.",
+            "Côté rafales maximales de la journée, le vent reste modéré et favorable aux opérations de levage et d'échafaudages.",
+            "Concernant le cumul de pluie de la journée, le temps demeure calme et sec sur la grande majorité des chantiers.",
+            "Pour J+2 après-midi, maintien d'un temps clément permettant de poursuivre sereinement vos plannings de travaux en plein air.",
+            "À J+3 après-midi, quelques passages nuageux circuleront sans perturber durablement la conduite de vos chantiers extérieurs.",
+            "Restez attentifs à l'évolution du vent et de la pluie. Excellente semaine à vos équipes avec Météo BTP !"
         ]
     else:
         return [
-            f"Bonjour à tous, voici votre météo nationale. On commence {start_phrase_cue} sous un ciel très calme et agréable.",
-            "Pour votre après-midi, le soleil domine généreusement sur la majeure partie du pays, idéal pour vos sorties.",
-            "Le lendemain, une belle luminosité et une grande douceur s'annoncent sur l'ensemble de vos régions.",
-            "Le surlendemain, quelques ondées locales glisseront par l'ouest tandis que la douceur persistera ailleurs.",
-            "Vendredi, grand soleil généralisé sous un air particulièrement agréable et de saison sur tout le pays.",
-            "Samedi, ciel partagé avec quelques averses passagères et un thermomètre qui restera très doux.",
-            "Dimanche, nébulosité plus marquée et fraîcheur de saison, prévoyez une veste pour vos activités extérieures.",
-            "Lundi prochain, retour de belles éclaircies après dissipation rapide des quelques brumes matinales.",
-            "Profitez pleinement de cette météo agréable au fil des jours. À très vite avec Météo-Climat Pro !"
+            f"Bonjour à tous, voici votre bulletin météo. On commence {start_phrase_cue} sous un ciel calme et agréable.",
+            "Pour votre après-midi, de belles éclaircies s'imposent largement, offrant un ressenti très plaisant pour vos activités extérieures.",
+            "Concernant les rafales maximales de la journée, le vent reste discret dans l'ensemble, sans aucune gêne notable.",
+            "Côté cumul de pluie de la journée, les précipitations demeurent très faibles ou absentes sur la majeure partie du secteur.",
+            "Pour J+2 après-midi, une belle luminosité et des températures de saison s'annoncent pour profiter du grand air.",
+            "À J+3 après-midi, le ciel alternera entre éclaircies et passages nuageux dans une ambiance toujours agréable.",
+            "Profitez pleinement de cette météo au fil des jours avec l'éphéméride. À très vite avec Météo-Climat Pro !"
         ]
 
 def round_gusts_in_text(text):
@@ -909,7 +987,7 @@ def compile_video(zone, cards, script_phrases, output_path, music_path, api_key,
     """Compile la vidéo avec audio Charon sans temps mort au format Paysage (16:9) ou Portrait (9:16)"""
     os.makedirs(temp_dir, exist_ok=True)
     n_cards = len(cards)
-    zone_label = "FRANCE" if zone == "france" else "HAUTS-DE-FRANCE"
+    zone_label = "FRANCE" if zone == "france" else ("HAUTS-DE-FRANCE" if zone == "hdf" else zone.upper())
     orient_label = "PAYSAGE 16:9 (1920x1080)" if orientation == "landscape" else "PORTRAIT 9:16 (1080x1920)"
     log(f"🎬 Compilation {zone_label} [{orient_label}] ({n_cards} cartes météo fixes)...")
 
