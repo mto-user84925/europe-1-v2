@@ -302,18 +302,17 @@ def get_exact_gusts_precip_summary(zone_data, cities_list, day_idx=0):
         return {"gust_desc": "Rafales non disponibles", "rain_desc": "Cumuls non disponibles"}
 
     max_g_city, max_g = max(gust_list, key=lambda x: x[1])
-    min_g_city, min_g = min(gust_list, key=lambda x: x[1])
-    windy = sorted([(c, v) for c, v in gust_list if v >= 35], key=lambda x: -x[1])
-    if max_g < 35:
+    windy = sorted([(c, v) for c, v in gust_list if v >= 40], key=lambda x: -x[1])
+    if not windy:
         gust_desc = (
-            f"Vent calme à faible sous 35 km/h sur l'ensemble des {total} communes "
-            f"(max {max_g} km/h à {max_g_city}, min {min_g} km/h à {min_g_city})."
+            f"Vent calme à modéré restant sous les 40 km/h sur l'ensemble des {total} communes "
+            f"(aucune rafale notable affichée sur la carte)."
         )
     else:
         top_w = ", ".join(f"{c} ({v} km/h)" for c, v in windy[:4])
         gust_desc = (
-            f"Pic maximal à {max_g} km/h à {max_g_city} (min {min_g} km/h à {min_g_city}). "
-            f"Secteurs les plus ventés : {top_w}."
+            f"Rafales atteignant {max_g} km/h à {max_g_city} ({len(windy)}/{total} communes >= 40 km/h). "
+            f"Secteurs les plus ventés : {top_w}. Ailleurs, vent calme sous 40 km/h."
         )
 
     wet = sorted([(c, v) for c, v in rain_list if v > 0], key=lambda x: -x[1])
@@ -587,11 +586,11 @@ def generate_script_from_data(zone, cards, api_key, maps_dir, mode="grand_public
             h_stat = hourly_stats.get(d, {})
             vent_detail = ""
             raw_gust = h_stat.get("max_gust", 0)
-            if raw_gust >= 35:
+            if raw_gust >= 40:
                 rounded_gust = int(round(raw_gust / 5.0) * 5)
                 vent_detail = f" | RAFALES : pic à {rounded_gust} km/h vers {h_stat['gust_city']} (arrondi strict de 5 en 5)"
             else:
-                vent_detail = " | VENT : calme sous 35 km/h"
+                vent_detail = " | VENT : calme sous 40 km/h"
 
             pluie_detail = ""
             if h_stat.get("max_rain", 0) >= 1.0:
@@ -605,11 +604,11 @@ def generate_script_from_data(zone, cards, api_key, maps_dir, mode="grand_public
                         gp_cache[day_idx] = get_exact_gusts_precip_summary(zone_data, cities, day_idx)
                     g_desc = gp_cache[day_idx]["gust_desc"]
                 else:
-                    if raw_gust >= 35:
+                    if raw_gust >= 40:
                         rounded_gust = int(round(raw_gust / 5.0) * 5)
                         g_desc = f"Pic de rafales à {rounded_gust} km/h vers {h_stat.get('gust_city', 'la région')}."
                     else:
-                        g_desc = "Vent faible à modéré, rafales restant sous les 35 km/h."
+                        g_desc = "Vent faible à modéré, rafales restant sous les 40 km/h."
                 summary_lines.append(
                     f"- CARTE {card_num} ({date_label.upper()} - {period_label}) : "
                     f"Carte des rafales maximales (AUCUNE température à citer). {g_desc}"

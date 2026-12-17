@@ -383,6 +383,7 @@ def build_openmeteo_mock(mf_data, start_tomorrow=False, om_gusts=None, days=8, s
     hourly_wc = []
     hourly_ws = []
     hourly_wg = []
+    hourly_wd = []
     hourly_precip = []
     hourly_clouds = []
     
@@ -417,9 +418,11 @@ def build_openmeteo_mock(mf_data, start_tomorrow=False, om_gusts=None, days=8, s
                 wc = 1 # P2 Éclaircies
             hourly_wc.append(wc)
             ws_val = match_item.get('wind_speed')
-            hourly_ws.append(ws_val if ws_val is not None else 0)
+            hourly_ws.append(round(float(ws_val) * 3.6, 1) if ws_val is not None else 0)
             wg_val = match_item.get('wind_speed_gust')
-            hourly_wg.append(wg_val if wg_val is not None else 0)
+            hourly_wg.append(round(float(wg_val) * 3.6, 1) if wg_val is not None else 0)
+            wd_val = match_item.get('wind_direction')
+            hourly_wd.append(int(wd_val) if wd_val is not None else 180)
             pr_val = match_item.get('rain_1h')
             hourly_precip.append(pr_val if pr_val is not None else 0)
             cl_val = match_item.get('total_cloud_cover')
@@ -455,8 +458,9 @@ def build_openmeteo_mock(mf_data, start_tomorrow=False, om_gusts=None, days=8, s
             if wc_daily == 12 and (hour_of_day >= 11 or (est_temp is not None and est_temp >= 15.0)):
                 wc_daily = 1 # P2 Éclaircies
             hourly_wc.append(wc_daily)
-            hourly_ws.append(5)
-            hourly_wg.append(0)  # will be replaced by Open-Meteo below
+            hourly_ws.append(0)
+            hourly_wg.append(0)
+            hourly_wd.append(180)
             hourly_precip.append(0)
             hourly_clouds.append(0)
             
@@ -513,9 +517,6 @@ def build_openmeteo_mock(mf_data, start_tomorrow=False, om_gusts=None, days=8, s
             daily_sunset.append(f"{date_str}T21:00:00")
             
     coords = mf_data.get("geometry", {}).get("coordinates", [2.35, 48.85])
-    om_speeds = om_gusts.get('speeds') if isinstance(om_gusts, dict) else None
-    om_dirs = om_gusts.get('dirs') if isinstance(om_gusts, dict) else None
-    om_gusts_list = om_gusts.get('gusts') if isinstance(om_gusts, dict) else (om_gusts if isinstance(om_gusts, list) else None)
 
     mock_obj = {
         "latitude": coords[1],
@@ -525,12 +526,12 @@ def build_openmeteo_mock(mf_data, start_tomorrow=False, om_gusts=None, days=8, s
             "time": hourly_times,
             "temperature_2m": hourly_temp,
             "weathercode": hourly_wc,
-            "windspeed_10m": om_speeds if om_speeds else hourly_ws,
-            "wind_gusts_10m": om_gusts_list if om_gusts_list else hourly_wg,
+            "windspeed_10m": hourly_ws,
+            "wind_gusts_10m": hourly_wg,
             "precipitation": hourly_precip,
             "relativehumidity_2m": [50] * (days * 24),
             "pressure_msl": [1013] * (days * 24),
-            "winddirection_10m": om_dirs if om_dirs else [180] * (days * 24),
+            "winddirection_10m": hourly_wd,
             "cloud_cover": hourly_clouds,
             "cloud_cover_low": [0] * (days * 24),
             "cloud_cover_mid": [0] * (days * 24),
@@ -755,13 +756,7 @@ def main():
     eph_city = ZONE_EPHEMERIS_CITY.get(zone_key, cities_list[0] if cities_list else {"name": "Paris", "lat": 48.8566, "lon": 2.3522})
     eph_in_list = any(abs(c.get('lat', 0) - eph_city['lat']) < 0.05 and abs(c.get('lon', 0) - eph_city['lon']) < 0.05 for c in cities_list)
 
-    # Pre-fetch all gusts in a single batch request
-    all_cities_for_gusts = list(cities_list)
-    if not eph_in_list:
-        all_cities_for_gusts.append(eph_city)
-    all_gusts = fetch_all_openmeteo_gusts(all_cities_for_gusts, start_tomorrow=start_tomorrow, days=days_to_capture, start_offset=start_offset)
-
-    # Fetch forecasts for all zone cities
+    # Fetch forecasts for all zone cities (100% Météo-France Token 0)
     print(f"Fetching Météo-France forecasts for {len(cities_list)} cities...")
     weather_data_list = []
     
@@ -769,12 +764,8 @@ def main():
         print(f" [{i+1}/{len(cities_list)}] {city['name']}...")
         mf_json = fetch_city_forecast(token, city['lat'], city['lon'])
         
-        # Read pre-fetched gusts from batch map
-        key = f"{round(float(city['lat']), 2)}_{round(float(city['lon']), 2)}"
-        om_gusts = all_gusts.get(key)
-        
         if mf_json:
-            mock = build_openmeteo_mock(mf_json, start_tomorrow=start_tomorrow, om_gusts=om_gusts, days=days_to_capture, start_offset=start_offset)
+            mock = build_openmeteo_mock(mf_json, start_tomorrow=start_tomorrow, om_gusts=None, days=days_to_capture, start_offset=start_offset)
             if mock:
                 weather_data_list.append(mock)
             else:
@@ -810,11 +801,7 @@ def main():
         if not eph_in_list:
             print(f" [0/{len(cities_list)}] {eph_city['name']} (éphéméride)...")
             eph_mf = fetch_city_forecast(token, eph_city['lat'], eph_city['lon'])
-            
-            key = f"{round(float(eph_city['lat']), 2)}_{round(float(eph_city['lon']), 2)}"
-            eph_gusts = all_gusts.get(key)
-            
-            eph_mock = build_openmeteo_mock(eph_mf, start_tomorrow=start_tomorrow, om_gusts=eph_gusts, days=days_to_capture) if eph_mf else None
+            eph_mock = build_openmeteo_mock(eph_mf, start_tomorrow=start_tomorrow, om_gusts=None, days=days_to_capture) if eph_mf else None
             if eph_mock:
                 eph_mock['ephemeris_city'] = eph_city['name']
                 weather_data_list.insert(0, eph_mock)
