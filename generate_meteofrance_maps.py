@@ -270,7 +270,7 @@ def fetch_city_forecast(token, lat, lon):
         headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
     )
     try:
-        with urllib.request.urlopen(req) as response:
+        with urllib.request.urlopen(req, timeout=12) as response:
             return json.loads(response.read().decode('utf-8'))
     except Exception as e:
         print(f"Error fetching forecast for lat={lat}, lon={lon}: {e}")
@@ -642,6 +642,35 @@ def run_local_server():
     except Exception as e:
         pass
 
+def _shift_cached_weather_data(cached_list, target_date_str):
+    """Décale un cache meteofrance_data*.json existant pour démarrer à target_date_str (YYYY-MM-DD)."""
+    shifted = []
+    for w in cached_list:
+        if not isinstance(w, dict):
+            shifted.append(w)
+            continue
+        daily = w.get("daily")
+        hourly = w.get("hourly")
+        if not isinstance(daily, dict) or not isinstance(hourly, dict):
+            shifted.append(w)
+            continue
+        d_times = daily.get("time") or []
+        if target_date_str in d_times:
+            shift = d_times.index(target_date_str)
+            if shift > 0:
+                w = dict(w)
+                w["daily"] = {
+                    k: (v[shift:] if isinstance(v, list) else v)
+                    for k, v in daily.items()
+                }
+                h_shift = shift * 24
+                w["hourly"] = {
+                    k: (v[h_shift:] if isinstance(v, list) else v)
+                    for k, v in hourly.items()
+                }
+        shifted.append(w)
+    return shifted
+
 def main():
     # Parse command line arguments
     parser = argparse.ArgumentParser(description="Générateur de cartes météo pour CNews")
@@ -754,25 +783,48 @@ def main():
         else:
             print(f"Warning: Failed to fetch forecast for {city['name']}.")
             weather_data_list.append(None)
+
+        if not any(weather_data_list) and len(weather_data_list) >= 3:
+            print("Météo-France API unreachable from this runner IP — aborting live fetch.")
+            break
+
+    used_repo_cache = False
+    if not any(weather_data_list):
+        target_start_str = (datetime.now(PARIS_TZ).date() + timedelta(days=start_offset)).strftime("%Y-%m-%d")
+        if os.path.exists(JSON_OUT_PATH):
+            try:
+                with open(JSON_OUT_PATH, "r", encoding="utf-8") as f_cache:
+                    cached = json.load(f_cache)
+                shifted_cache = _shift_cached_weather_data(cached, target_start_str)
+                if any(shifted_cache):
+                    weather_data_list = shifted_cache
+                    used_repo_cache = True
+                    print(f"Using shifted repository cache {os.path.basename(JSON_OUT_PATH)} starting at {target_start_str}.")
+            except Exception as e_cache:
+                print(f"Warning: Could not load repository cache {JSON_OUT_PATH}: {e_cache}")
+        if not any(weather_data_list):
+            print("Aborting: No Météo-France forecast data fetched and no valid repository cache available.")
+            sys.exit(1)
+
+    if not used_repo_cache:
+        if not eph_in_list:
+            print(f" [0/{len(cities_list)}] {eph_city['name']} (éphéméride)...")
+            eph_mf = fetch_city_forecast(token, eph_city['lat'], eph_city['lon'])
             
-    if not eph_in_list:
-        print(f" [0/{len(cities_list)}] {eph_city['name']} (éphéméride)...")
-        eph_mf = fetch_city_forecast(token, eph_city['lat'], eph_city['lon'])
-        
-        key = f"{round(float(eph_city['lat']), 2)}_{round(float(eph_city['lon']), 2)}"
-        eph_gusts = all_gusts.get(key)
-        
-        eph_mock = build_openmeteo_mock(eph_mf, start_tomorrow=start_tomorrow, om_gusts=eph_gusts, days=days_to_capture) if eph_mf else None
-        if eph_mock:
-            eph_mock['ephemeris_city'] = eph_city['name']
-            weather_data_list.insert(0, eph_mock)
-    else:
-        # City already in list — move it to position 0 and tag it
-        for idx, w in enumerate(weather_data_list):
-            if w and abs(w.get('latitude', 0) - eph_city['lat']) < 0.05 and abs(w.get('longitude', 0) - eph_city['lon']) < 0.05:
-                w['ephemeris_city'] = eph_city['name']
-                weather_data_list.insert(0, weather_data_list.pop(idx))
-                break
+            key = f"{round(float(eph_city['lat']), 2)}_{round(float(eph_city['lon']), 2)}"
+            eph_gusts = all_gusts.get(key)
+            
+            eph_mock = build_openmeteo_mock(eph_mf, start_tomorrow=start_tomorrow, om_gusts=eph_gusts, days=days_to_capture) if eph_mf else None
+            if eph_mock:
+                eph_mock['ephemeris_city'] = eph_city['name']
+                weather_data_list.insert(0, eph_mock)
+        else:
+            # City already in list — move it to position 0 and tag it
+            for idx, w in enumerate(weather_data_list):
+                if w and abs(w.get('latitude', 0) - eph_city['lat']) < 0.05 and abs(w.get('longitude', 0) - eph_city['lon']) < 0.05:
+                    w['ephemeris_city'] = eph_city['name']
+                    weather_data_list.insert(0, weather_data_list.pop(idx))
+                    break
 
     # Write to local file for index.html to read
     with open(JSON_OUT_PATH, 'w', encoding='utf-8') as f:
