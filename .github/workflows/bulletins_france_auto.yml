@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   build-and-deliver-bulletins:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
 
     steps:
@@ -47,9 +47,13 @@ jobs:
           ref: main
 
       - name: 2. Vérifier et installer FFmpeg
+        timeout-minutes: 3
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
           if ! command -v ffmpeg &> /dev/null; then
-            sudo apt-get update && sudo apt-get install -y ffmpeg
+            sudo apt-get -o Acquire::ForceIPv4=true -o Acquire::http::Timeout=15 -o Acquire::Retries=3 update
+            sudo apt-get -o Acquire::ForceIPv4=true -o Acquire::http::Timeout=15 -o Acquire::Retries=3 install -y --no-install-recommends ffmpeg
           else
             echo "FFmpeg est déjà disponible : $(ffmpeg -version | head -n 1)"
           fi
@@ -61,6 +65,9 @@ jobs:
           cache: 'pip'
 
       - name: 4. Installer les dépendances Python & Playwright Chromium
+        timeout-minutes: 5
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
