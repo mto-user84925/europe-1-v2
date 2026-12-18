@@ -263,39 +263,51 @@ def get_exact_leaflet_weather(zone_data, cities_list, day_idx, period):
         result[cname] = {'label': WEATHER_LABELS.get(final_code, 'SOLEIL'), 'temp': t_deg}
     return result
 
-def format_card_spatial_summary(zone, exact_data):
+def format_card_spatial_summary(zone, exact_data, used_cities=None):
+    if used_cities is None:
+        used_cities = set()
     total = len(exact_data)
     rain_cities = [(c, info['temp'], info['label']) for c, info in exact_data.items() if any(k in info['label'] for k in ['PLUIE', 'AVERSE', 'ORAGE', 'NEIGE'])]
     dry_cities = [(c, info['temp'], info['label']) for c, info in exact_data.items() if not any(k in info['label'] for k in ['PLUIE', 'AVERSE', 'ORAGE', 'NEIGE'])]
     cloud_cities = [(c, info['temp'], info['label']) for c, info in exact_data.items() if any(k in info['label'] for k in ['NUAGEUX', 'COUVERT'])]
     sun_cities = [(c, info['temp'], info['label']) for c, info in exact_data.items() if 'SOLEIL' in info['label']]
-    min_city, min_info = min(exact_data.items(), key=lambda x: x[1]['temp'])
-    max_city, max_info = max(exact_data.items(), key=lambda x: x[1]['temp'])
-    ref_info = exact_data.get('Lille') if zone == 'hdf' else (exact_data.get('Strasbourg') if zone in ('grand-est', 'grandest') else exact_data.get('Blois'))
-    ref_name = 'LILLE' if zone == 'hdf' else ('STRASBOURG' if zone in ('grand-est', 'grandest') else 'BLOIS')
-    ref_text = f"{ref_name} : {ref_info['temp']} degrés sous un ciel {ref_info['label'].lower()}." if ref_info else ""
+
+    min_t = min(info['temp'] for info in exact_data.values())
+    max_t = max(info['temp'] for info in exact_data.values())
+    min_candidates = [c for c, info in exact_data.items() if info['temp'] == min_t]
+    min_city = next((c for c in min_candidates if c not in used_cities), min_candidates[0])
+
+    max_candidates = [c for c, info in exact_data.items() if info['temp'] == max_t and c != min_city]
+    if not max_candidates:
+        max_candidates = [c for c, info in exact_data.items() if info['temp'] == max_t]
+    max_city = next((c for c in max_candidates if c not in used_cities), max_candidates[0])
+
+    used_cities.add(min_city)
+    used_cities.add(max_city)
 
     if len(rain_cities) == 0:
         if len(cloud_cities) >= len(sun_cities):
-            vis_desc = f"Ciel nuageux et couvert mais SEC sur l'ensemble du secteur (aucune pluie). {ref_text}"
+            vis_desc = "Ciel nuageux et couvert mais SEC sur l'ensemble du secteur (aucune pluie)."
         else:
-            vis_desc = f"Plein soleil radieux et SEC sur l'ensemble du secteur (aucune pluie). {ref_text}"
+            vis_desc = "Plein soleil radieux et SEC sur l'ensemble du secteur (aucune pluie)."
     elif len(rain_cities) < total:
-        rain_sample = ", ".join(f"{c} ({t} degrés, {lbl.lower()})" for c, t, lbl in rain_cities[:6])
-        dry_sample = ", ".join(f"{c} ({t} degrés)" for c, t, _ in dry_cities[:5])
+        rain_sorted = sorted(rain_cities, key=lambda x: (x[0] in used_cities, x[0]))
+        dry_sorted = sorted(dry_cities, key=lambda x: (x[0] in used_cities, x[0]))
+        rain_sample = ", ".join(f"{c} ({t} degrés, {lbl.lower()})" for c, t, lbl in rain_sorted[:6])
+        dry_sample = ", ".join(f"{c} ({t} degrés)" for c, t, _ in dry_sorted[:5])
         dry_type = "nuageux" if len(cloud_cities) >= len(sun_cities) else "ensoleillé"
         vis_desc = (
             f"CONTRASTE GÉOGRAPHIQUE : Averses/pluies vers [{rain_sample}]. "
             f"Temps sec sous un ciel {dry_type} vers [{dry_sample}]. "
-            f"Cite ces villes ou leurs secteurs géographiques (ne compte jamais le nombre de communes !). {ref_text}"
+            f"Cite ces villes ou leurs secteurs géographiques (ne compte jamais le nombre de communes !)."
         )
     else:
-        vis_desc = f"Pluies ou averses généralisées sur l'ensemble du territoire. {ref_text}"
+        vis_desc = "Pluies ou averses généralisées sur l'ensemble du territoire."
 
     return {
         "vis_desc": vis_desc,
-        "f_city": f"{min_city} ({min_info['temp']} degrés)",
-        "c_city": f"{max_city} ({max_info['temp']} degrés)",
+        "f_city": f"{min_city} ({min_t} degrés)",
+        "c_city": f"{max_city} ({max_t} degrés)",
     }
 
 def get_exact_gusts_precip_summary(zone_data, cities_list, day_idx=0):
@@ -350,10 +362,16 @@ def get_exact_gusts_precip_summary(zone_data, cities_list, day_idx=0):
         )
     else:
         top_w = ", ".join(f"{c} ({v} km/h)" for c, v in windy[:4])
-        gust_desc = (
-            f"Rafales maximales jusqu'à {max_g} km/h à {max_g_city}. "
-            f"Villes les plus ventées : {top_w}. Ailleurs, vent plus calme sous 40 km/h."
-        )
+        if len(windy) == total:
+            gust_desc = (
+                f"Rafales maximales jusqu'à {max_g} km/h à {max_g_city}. "
+                f"Villes les plus ventées : {top_w}. Vent soutenu sur l'ensemble du secteur."
+            )
+        else:
+            gust_desc = (
+                f"Rafales maximales jusqu'à {max_g} km/h à {max_g_city}. "
+                f"Villes les plus ventées : {top_w}. Ailleurs, vent plus calme sous 40 km/h."
+            )
 
     wet = sorted([(c, v) for c, v in rain_list if v > 0], key=lambda x: -x[1])
     if not wet:
@@ -612,6 +630,7 @@ def generate_script_from_data(zone, cards, api_key, maps_dir, mode="grand_public
         ]
 
         gp_cache = {}
+        used_cities = set()
         for card_num, day_idx, period, period_label in card_configs:
             if day_idx >= len(target_dates):
                 continue
@@ -669,24 +688,22 @@ def generate_script_from_data(zone, cards, api_key, maps_dir, mode="grand_public
                 )
             elif zone_data and cities:
                 exact = get_exact_leaflet_weather(zone_data, cities, day_idx, period)
-                c_summary = format_card_spatial_summary(zone, exact)
+                c_summary = format_card_spatial_summary(zone, exact, used_cities=used_cities)
 
-                # Villes de référence supplémentaires par bassin
+                # Villes de référence supplémentaires par bassin (priorité aux villes non encore citées)
                 other_reps = []
-                if zone == "france":
-                    p_info = exact.get("PARIS") or exact.get("Paris")
-                    if p_info:
-                        other_reps.append(f"PARIS ({p_info['temp']} degrés, {p_info['label'].lower()})")
                 pool = regional_pools[card_num % len(regional_pools)]
-                for c in pool:
-                    if c in exact and c not in ["Blois", "PARIS", "Paris"]:
-                        other_reps.append(f"{c} ({exact[c]['temp']} degrés, {exact[c]['label'].lower()})")
-                other_str = f" | Autres repères : {', '.join(other_reps[:4])}" if other_reps else ""
+                pool_sorted = sorted([c for c in pool if c in exact], key=lambda c: (c in used_cities, c))
+                for c in pool_sorted[:4]:
+                    other_reps.append(f"{c} ({exact[c]['temp']} degrés, {exact[c]['label'].lower()})")
+                if pool_sorted:
+                    used_cities.add(pool_sorted[0])
+                other_str = f" | Autres repères : {', '.join(other_reps)}" if other_reps else ""
 
                 summary_lines.append(
                     f"- CARTE {card_num} ({date_label.upper()} {period_label}) : "
                     f"Répartition visuelle : {c_summary['vis_desc']}{vent_detail}{pluie_detail} | "
-                    f"Sur cette carte : la commune la plus fraîche = {c_summary['f_city']}, la plus chaude = {c_summary['c_city']}{other_str}"
+                    f"MINI = {c_summary['f_city']} | MAXI = {c_summary['c_city']}{other_str}"
                 )
             else:
                 rows = data_by_date[d]
@@ -698,7 +715,7 @@ def generate_script_from_data(zone, cards, api_key, maps_dir, mode="grand_public
                 summary_lines.append(
                     f"- CARTE {card_num} ({date_label.upper()} {period_label}) : "
                     f"Répartition visuelle : {spatial_weather}{vent_detail}{pluie_detail} | "
-                    f"Sur cette carte : la commune la plus fraîche = {row_min.get('Ville','')} ({f_temp} degrés), la plus chaude = {row_max.get('Ville','')} ({c_temp} degrés)"
+                    f"MINI = {row_min.get('Ville','')} ({f_temp} degrés) | MAXI = {row_max.get('Ville','')} ({c_temp} degrés)"
                 )
     else:
         log("ℹ️ Fichier CSV non trouvé, utilisation des tendances...")
@@ -757,6 +774,7 @@ def generate_script_from_data(zone, cards, api_key, maps_dir, mode="grand_public
    - Donne des conseils pour les sorties, activités de plein air et le week-end."""
         phrase_7_desc = "Synthèse générale jusqu'à J+3, éphéméride, et mot de conclusion chaleureux signé Météo-Climat Pro."
 
+    brand_sig = '"Météo BTP" et "Météo-Climat Pro"' if mode == "btp" else '"Météo-Climat Pro" (NE CITE JAMAIS "Météo BTP" en mode grand public)'
     prompt_text = f"""{persona}
 Tu rédiges le script oral complet d'{audience}
 RÈGLE ABSOLUE : Le bulletin commence {start_phrase_cue}.
@@ -768,7 +786,7 @@ EXIGENCES ÉDITORIALES DE HAUTE PRÉCISION :
 1. ACCROCHE TV NATURELLE ET FLUIDE (OBLIGATOIRE) :
    - {intro_rule}
 2. INTERDICTION FORMELLE DE CITER DES NOMS DE PERSONNES (RÈGLE INVIOLABLE) :
-   - Ne dis JAMAIS "Patrick Marlière", "Patrick" ni aucun nom de présentateur ! Tu ne te présentes JAMAIS sous un nom personnel. Le bulletin est anonyme et signé uniquement par "Météo-Climat Pro" et "Météo BTP".
+   - Ne dis JAMAIS "Patrick Marlière", "Patrick" ni aucun nom de présentateur ! Tu ne te présentes JAMAIS sous un nom personnel. Le bulletin est anonyme et signé uniquement par {brand_sig}.
 3. COHÉRENCE NUMÉRIQUE STRICTE AVEC LES CARTES (RÈGLE INVIOLABLE) :
    - Pour CHAQUE carte 1 à 6, cite EXACTEMENT les valeurs (températures pour cartes 1, 2, 5, 6 ; rafales en km/h arrondies de 5 en 5 pour la carte 3 ; cumuls de pluie en millimètres pour la carte 4) fournies dans la fiche technique.
    - INTERDICTION FORMELLE d'inventer, arrondir ou modifier les températures, rafales ou cumuls ! Si la fiche indique "PONTARLIER (8 degrés)", tu écris obligatoirement "8 degrés à Pontarlier", et JAMAIS 10 degrés !
@@ -778,6 +796,9 @@ EXIGENCES ÉDITORIALES DE HAUTE PRÉCISION :
 4 bis. INTERDICTION FORMELLE DE COMPTER LES COMMUNES OU SECTEURS À L'ORAL (RÈGLE INVIOLABLE) :
    - Ne dis JAMAIS "dix-sept communes", "neuf communes sèches", "onze communes", "treize secteurs" ni aucun décompte de villes ou de communes !
    - Parle comme un présentateur météo TV : cite toujours des NOMS DE VILLES précises (ex: "vers Amiens, Lille et Calais") et/ou des SECTEURS GÉOGRAPHIQUES (ex: "sur la Côte d'Opale", "en Picardie", "sur le Nord", "de la Bretagne au Sud-Est").
+4 ter. TEMPÉRATURES MINI/MAXI OBLIGATOIRES & VARIÉTÉ DES VILLES (RÈGLE INVIOLABLE) :
+   - Pour CHAQUE carte de temps/températures (Cartes 1, 2, 5 et 6), cite OBLIGATOIREMENT la température minimale (MINI) ET la température maximale (MAXI) avec leurs villes correspondantes (ex: "de 6 degrés à Vervins jusqu'à 11 degrés à Dunkerque", "de 4 degrés à Pontarlier à 16 degrés à Nice").
+   - INTERDICTION de répéter toujours les mêmes villes d'une carte à l'autre : ne cite jamais la même ville plus de deux fois sur l'ensemble du bulletin (évite de répéter Paris, Lille, Amiens ou Laon à chaque phrase ; appuie-toi sur les villes variées de chaque carte).
 {specific_rules}
 7. LONGUEUR PAR PHRASE & CONTRAINTE STRICTE DE DURÉE (1 MINUTE 30 MAXIMUM) :
    - RÈGLE ABSOLUE : Le bulletin complet (les {len(cards)} phrases cumulées) DOIT IMPÉRATIVEMENT DURER MOINS DE 1 MINUTE 30 (90 secondes au total) !
