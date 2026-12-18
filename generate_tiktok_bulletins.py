@@ -266,6 +266,7 @@ def get_exact_leaflet_weather(zone_data, cities_list, day_idx, period):
 def format_card_spatial_summary(zone, exact_data):
     total = len(exact_data)
     rain_cities = [(c, info['temp'], info['label']) for c, info in exact_data.items() if any(k in info['label'] for k in ['PLUIE', 'AVERSE', 'ORAGE', 'NEIGE'])]
+    dry_cities = [(c, info['temp'], info['label']) for c, info in exact_data.items() if not any(k in info['label'] for k in ['PLUIE', 'AVERSE', 'ORAGE', 'NEIGE'])]
     cloud_cities = [(c, info['temp'], info['label']) for c, info in exact_data.items() if any(k in info['label'] for k in ['NUAGEUX', 'COUVERT'])]
     sun_cities = [(c, info['temp'], info['label']) for c, info in exact_data.items() if 'SOLEIL' in info['label']]
     min_city, min_info = min(exact_data.items(), key=lambda x: x[1]['temp'])
@@ -276,19 +277,20 @@ def format_card_spatial_summary(zone, exact_data):
 
     if len(rain_cities) == 0:
         if len(cloud_cities) >= len(sun_cities):
-            vis_desc = f"Ciel nuageux et couvert mais SEC sur l'ensemble des {total} communes (aucune pluie). {ref_text}"
+            vis_desc = f"Ciel nuageux et couvert mais SEC sur l'ensemble du secteur (aucune pluie). {ref_text}"
         else:
-            vis_desc = f"Plein soleil radieux et SEC sur l'ensemble des {total} communes (aucune pluie). {ref_text}"
+            vis_desc = f"Plein soleil radieux et SEC sur l'ensemble du secteur (aucune pluie). {ref_text}"
     elif len(rain_cities) < total:
-        rain_str = ", ".join(f"{c} ({t} degrés, {lbl.lower()})" for c, t, lbl in rain_cities)
+        rain_sample = ", ".join(f"{c} ({t} degrés, {lbl.lower()})" for c, t, lbl in rain_cities[:6])
+        dry_sample = ", ".join(f"{c} ({t} degrés)" for c, t, _ in dry_cities[:5])
         dry_type = "nuageux" if len(cloud_cities) >= len(sun_cities) else "ensoleillé"
         vis_desc = (
-            f"⚠️ CONTRASTE SPATIAL MARQUÉ : Averses/pluies localisées UNIQUEMENT sur {len(rain_cities)}/{total} communes : [{rain_str}]. "
-            f"Tout le reste de la région ({total - len(rain_cities)} communes) reste parfaitement sec sous un ciel {dry_type} ! "
-            f"INTERDICTION FORMELLE de généraliser la pluie ! {ref_text}"
+            f"CONTRASTE GÉOGRAPHIQUE : Averses/pluies vers [{rain_sample}]. "
+            f"Temps sec sous un ciel {dry_type} vers [{dry_sample}]. "
+            f"Cite ces villes ou leurs secteurs géographiques (ne compte jamais le nombre de communes !). {ref_text}"
         )
     else:
-        vis_desc = f"Pluies ou averses généralisées sur les {total} communes. {ref_text}"
+        vis_desc = f"Pluies ou averses généralisées sur l'ensemble du territoire. {ref_text}"
 
     return {
         "vis_desc": vis_desc,
@@ -343,25 +345,25 @@ def get_exact_gusts_precip_summary(zone_data, cities_list, day_idx=0):
     windy = sorted([(c, v) for c, v in gust_list if v >= 40], key=lambda x: -x[1])
     if not windy:
         gust_desc = (
-            f"Vent calme à modéré restant sous les 40 km/h sur l'ensemble des {total} communes "
-            f"(aucune rafale notable affichée sur la carte)."
+            "Vent calme à modéré restant sous les 40 km/h sur l'ensemble du secteur "
+            "(aucune rafale notable affichée sur la carte)."
         )
     else:
         top_w = ", ".join(f"{c} ({v} km/h)" for c, v in windy[:4])
         gust_desc = (
-            f"Rafales atteignant {max_g} km/h à {max_g_city} ({len(windy)}/{total} communes >= 40 km/h). "
-            f"Secteurs les plus ventés : {top_w}. Ailleurs, vent calme sous 40 km/h."
+            f"Rafales maximales jusqu'à {max_g} km/h à {max_g_city}. "
+            f"Villes les plus ventées : {top_w}. Ailleurs, vent plus calme sous 40 km/h."
         )
 
     wet = sorted([(c, v) for c, v in rain_list if v > 0], key=lambda x: -x[1])
     if not wet:
-        rain_desc = f"Temps sec : 0 mm de pluie sur l'ensemble des {total} communes."
+        rain_desc = "Temps sec : 0 mm de pluie sur l'ensemble du secteur."
     else:
         max_r_city, max_r = wet[0]
         top_r = ", ".join(f"{c} ({v} mm)" for c, v in wet[:4])
         rain_desc = (
-            f"Cumul maximal à {max_r} mm à {max_r_city} ({len(wet)}/{total} communes arrosées). "
-            f"Secteurs les plus arrosés : {top_r}."
+            f"Cumul maximal à {max_r} mm à {max_r_city}. "
+            f"Villes les plus arrosées : {top_r}."
         )
 
     return {"gust_desc": gust_desc, "rain_desc": rain_desc}
@@ -479,7 +481,7 @@ def analyze_spatial_weather(zone, rows):
 
     basins = BASINS_MAP.get(zone)
     if not basins:
-        return f"Dominante : {dominant} ({dom_count}/{total} villes)"
+        return f"Dominante : {dominant}"
 
     rows_by_city = {r.get("Ville", "").strip(): r for r in rows}
     basin_summaries = []
@@ -497,16 +499,16 @@ def analyze_spatial_weather(zone, rows):
 
     basin_str = " | ".join(basin_summaries)
 
-    # Cas 1 : Phénomène marginal (< 20% des villes, ex: 1 ou 2 villes isolées avec pluie)
+    # Cas 1 : Phénomène marginal (1 ou 2 villes isolées avec pluie)
     minority_weathers = [k for k, v in counts.items() if k != dominant and v <= 2]
     if minority_weathers and any(any(w in m.upper() for w in ["PLUIE", "AVERSE", "ORAGE"]) for m in minority_weathers):
         rain_spots = []
         for m in minority_weathers:
             rain_spots.extend(city_by_weather[m])
         return (
-            f"TEMPS LARGEMENT {dominant.upper()} ({dom_count}/{total} villes). "
+            f"TEMPS LARGEMENT {dominant.upper()}. "
             f"⚠️ ATTENTION : Seules de rares ondées isolées touchent {', '.join(rain_spots)}. "
-            f"Le reste de la région et Blois restent sous un temps {dominant.lower()} ! "
+            f"Le reste de la région reste sous un temps {dominant.lower()} ! "
             f"INTERDICTION FORMELLE de généraliser la pluie à toute la région ! Bassins : ({basin_str})"
         )
 
@@ -519,7 +521,7 @@ def analyze_spatial_weather(zone, rows):
         )
 
     # Cas 3 : Situation globalement homogène
-    return f"Situation homogène : {dominant} dominant sur toute la région ({dom_count}/{total} villes). Bassins : ({basin_str})"
+    return f"Situation homogène : {dominant} dominant sur toute la région. Bassins : ({basin_str})"
 
 def generate_script_from_data(zone, cards, api_key, maps_dir, mode="grand_public"):
     """
@@ -730,7 +732,7 @@ def generate_script_from_data(zone, cards, api_key, maps_dir, mode="grand_public
             phrase_7_desc = "Heure de fin de journée chantier, consignes de sécurité, et mot de conclusion chaleureux signé Météo BTP et Météo-Climat Pro."
         specific_rules = """5. MODE VISIO & RESPECT STRICT DU CONTRASTE SPATIAL (RÈGLE INVIOLABLE) :
    - Tu disposes DIRECTEMENT de l'image de chaque carte météo haute définition transmise dans ce prompt. OBSERVE-LA ATTENTIVEMENT !
-   - Si la carte ou la fiche technique indique un contraste ou un phénomène marginal (ex: 20 villes sous les nuages ou le soleil et 1 seule sous une ondée comme Le Grand-Pressigny ou Le Blanc), INTERDICTION FORMELLE de dire qu'il pleut partout ou sur la région !
+   - Si la carte ou la fiche technique indique un contraste ou un phénomène marginal (ex: temps sec presque partout avec une ondée isolée vers Le Grand-Pressigny ou Le Blanc), INTERDICTION FORMELLE de dire qu'il pleut partout ou sur la région !
    - Mentionne expressément la nuance géographique (ex: "un temps très nuageux mais sec sur la région et à Blois, avec tout au plus une ondée très isolée vers Le Grand-Pressigny").
    - Adapte le conseil BTP : autorise les travaux extérieurs et coulages sur les secteurs secs, et réserve la vigilance aux seules zones arrosées.
 6. PRÉCISION VENT ET RAFALES BTP :
@@ -773,6 +775,9 @@ EXIGENCES ÉDITORIALES DE HAUTE PRÉCISION :
    - Ne recopie JAMAIS les valeurs d'une carte précédente sur la carte suivante. Chaque carte a ses propres données uniques.
 4. BAN ABSOLU DU MOT 'CELSIUS' (RÈGLE INVIOLABLE) :
    - Ne dis JAMAIS "degrés Celsius" ni "Celsius" ! Dis uniquement "degrés" ou le chiffre brut (ex: "6 degrés", "25 degrés"). N'écris jamais le symbole °C.
+4 bis. INTERDICTION FORMELLE DE COMPTER LES COMMUNES OU SECTEURS À L'ORAL (RÈGLE INVIOLABLE) :
+   - Ne dis JAMAIS "dix-sept communes", "neuf communes sèches", "onze communes", "treize secteurs" ni aucun décompte de villes ou de communes !
+   - Parle comme un présentateur météo TV : cite toujours des NOMS DE VILLES précises (ex: "vers Amiens, Lille et Calais") et/ou des SECTEURS GÉOGRAPHIQUES (ex: "sur la Côte d'Opale", "en Picardie", "sur le Nord", "de la Bretagne au Sud-Est").
 {specific_rules}
 7. LONGUEUR PAR PHRASE & CONTRAINTE STRICTE DE DURÉE (1 MINUTE 30 MAXIMUM) :
    - RÈGLE ABSOLUE : Le bulletin complet (les {len(cards)} phrases cumulées) DOIT IMPÉRATIVEMENT DURER MOINS DE 1 MINUTE 30 (90 secondes au total) !
